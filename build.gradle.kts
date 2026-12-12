@@ -31,6 +31,21 @@ dependencies {
     implementation(libs.meteor.client)
 }
 
+// In-game tests in src/gametest, run with `./gradlew runClientGameTest`. They are not part of the jar.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "extra-meteor-test"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+dependencies {
+    "gametestImplementation"(libs.fabric.api)
+}
+
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(libs.versions.jdk.get().toInt()))
