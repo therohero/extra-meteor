@@ -16,6 +16,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `wind-boost` | One key press: jump and launch yourself with a wind charge. |
 | `sprint-reset` | Restarts sprinting after each hit for full knockback (automatic W-tap). |
 | `explosion-warning` | Warns about hissing creepers and lit TNT, and can raise your shield. |
+| `durability-guard` | Stops you breaking your tools and warns when armor runs low. |
 
 ## Build
 

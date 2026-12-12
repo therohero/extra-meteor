@@ -10,6 +10,7 @@ import com.extrameteor.modules.ElytraSwap;
 import com.extrameteor.modules.WindBoost;
 import com.extrameteor.modules.SprintReset;
 import com.extrameteor.modules.ExplosionWarning;
+import com.extrameteor.modules.DurabilityGuard;
 import com.extrameteor.modules.InstantSteal;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -36,6 +37,7 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new WindBoost());
         Modules.get().add(new SprintReset());
         Modules.get().add(new ExplosionWarning());
+        Modules.get().add(new DurabilityGuard());
 
         Commands.add(new FindCommand());
     }
