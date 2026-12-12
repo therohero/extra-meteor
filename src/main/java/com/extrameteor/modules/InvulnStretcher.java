@@ -3,6 +3,7 @@ package com.extrameteor.modules;
 import com.extrameteor.ExtraMeteor;
 import meteordevelopment.meteorclient.events.entity.player.PlayerMoveEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
+import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.mixininterface.IVec3;
 import meteordevelopment.meteorclient.settings.KeybindSetting;
 import meteordevelopment.meteorclient.settings.Setting;
@@ -12,13 +13,19 @@ import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 
 /**
  * After a dimension change the server ignores damage until the client confirms its arrival, however long that takes.
  * This holds the confirmation back until the release key is pressed. Until then the server ignores movement, so the
  * player is kept still.
+ *
+ * <p>Joining works the same way with the "player loaded" report, except that the server stops waiting after 3 seconds.
  */
 public class InvulnStretcher extends Module {
+    /** How long the server waits for a joining client to report it has loaded. */
+    private static final int JOIN_TICKS = 60;
+
     private final Setting<Keybind> releaseKey = settings.getDefaultGroup().add(new KeybindSetting.Builder()
         .name("release-key")
         .description("Ends the invulnerability.")
@@ -31,9 +38,20 @@ public class InvulnStretcher extends Module {
     private volatile boolean holding;
     /** The latest confirmation held back; the server only accepts the one for its latest teleport. */
     private ServerboundAcceptTeleportationPacket held;
+    /** Ticks left of the protection after joining; zero when not holding the loaded report. */
+    private volatile int joinTicks;
 
     public InvulnStretcher() {
-        super(ExtraMeteor.CATEGORY, "invuln-stretcher", "Keeps you invulnerable after a portal until you press a key.");
+        super(ExtraMeteor.CATEGORY, "invuln-stretcher", "Keeps you invulnerable after a portal, and briefly after joining, until you press a key.");
+    }
+
+    @Override
+    public void onActivate() {
+        // Also runs on joining a server, before the client has reported that it loaded.
+        if (mc.getConnection() == null || mc.getConnection().hasClientLoaded()) return;
+
+        joinTicks = JOIN_TICKS;
+        info("Invulnerable for up to 3 seconds.");
     }
 
     @Override
@@ -43,7 +61,7 @@ public class InvulnStretcher extends Module {
 
     @Override
     public String getInfoString() {
-        return holding ? "invulnerable" : null;
+        return holding || joinTicks > 0 ? "invulnerable" : null;
     }
 
     @EventHandler
@@ -54,6 +72,7 @@ public class InvulnStretcher extends Module {
         boolean changedDimension = packet.shouldKeep(ClientboundRespawnPacket.KEEP_ATTRIBUTE_MODIFIERS)
             && packet.shouldKeep(ClientboundRespawnPacket.KEEP_ENTITY_DATA);
         held = null;
+        joinTicks = 0;
 
         if (changedDimension && !releaseKey.get().isSet()) {
             warning("Set a release-key to stay invulnerable after portals.");
@@ -67,30 +86,49 @@ public class InvulnStretcher extends Module {
     // Last, so a confirmation another module cancels is not sent later.
     @EventHandler(priority = EventPriority.LOWEST)
     private void onSend(PacketEvent.Send event) {
-        if (holding && !event.isCancelled() && event.packet instanceof ServerboundAcceptTeleportationPacket packet) {
+        if (event.isCancelled()) return;
+
+        if (holding && event.packet instanceof ServerboundAcceptTeleportationPacket packet) {
             held = packet;
+            event.cancel();
+        } else if (joinTicks > 0 && event.packet instanceof ServerboundPlayerLoadedPacket) {
             event.cancel();
         }
     }
 
     @EventHandler
+    private void onTick(TickEvent.Post event) {
+        // The server has given up waiting by now.
+        if (joinTicks > 0 && --joinTicks == 0) reportLoaded();
+    }
+
+    @EventHandler
     private void onMove(PlayerMoveEvent event) {
-        if (holding) ((IVec3) event.movement).meteor$set(0, 0, 0);
+        if (holding || joinTicks > 0) ((IVec3) event.movement).meteor$set(0, 0, 0);
     }
 
     private void onReleaseKey() {
         // Typing the key in chat or a menu does not count.
-        if (holding && mc.gui.screen() == null) {
+        if ((holding || joinTicks > 0) && mc.gui.screen() == null) {
             release();
             info("Vulnerable again.");
         }
     }
 
     private void release() {
+        if (joinTicks > 0) {
+            joinTicks = 0;
+            reportLoaded();
+        }
+
         ServerboundAcceptTeleportationPacket packet = held;
         holding = false;
         held = null;
         // Null when the module is switched off by leaving the server.
         if (packet != null && mc.getConnection() != null) mc.getConnection().send(packet);
+    }
+
+    private void reportLoaded() {
+        if (mc.getConnection() != null) mc.getConnection().send(new ServerboundPlayerLoadedPacket());
     }
 }

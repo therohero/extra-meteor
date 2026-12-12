@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -30,7 +31,9 @@ public class InvulnStretcherTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         this.context = context;
 
+        TestWorldSave save;
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            save = world.getWorldSave();
             server = world.getServer();
             context.waitTicks(100);
             server.runCommand("gamerule spawn_mobs false");
@@ -89,6 +92,29 @@ public class InvulnStretcherTest implements FabricClientGameTest {
             context.waitTicks(10);
             context.runOnClient(mc -> mc.options.keyDown.setDown(false));
             report("same-dimension teleport not held", clientPosition().distanceTo(before) > 0.5, "can walk");
+
+            // Leave while invulnerable.
+            server.runCommand("execute in minecraft:the_nether run tp @p 0.5 100 0.5");
+            context.waitTicks(100);
+            report("held before leaving", serverPlayer(ServerPlayer::isChangingDimension), "server is waiting");
+        }
+
+        try (TestSingleplayerContext world = save.open()) {
+            server = world.getServer();
+            float joined = damage();
+            report("protected on joining", joined == 0, "lost " + joined + " health");
+            context.waitTicks(100);
+            report("leaving ends the portal hold", !serverPlayer(ServerPlayer::isChangingDimension)
+                && serverPlayer(p -> p.level().dimension() == Level.NETHER), "in the nether, not waiting");
+            report("join protection times out", damage() > 0, "health after /damage");
+        }
+
+        try (TestSingleplayerContext world = save.open()) {
+            server = world.getServer();
+            context.getInput().pressKey(InputConstants.KEY_K);
+            context.waitTicks(5);
+            float released = damage();
+            report("key ends join protection", released > 0, "lost " + released + " health");
         }
 
         context.runOnClient(mc -> {
