@@ -43,6 +43,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -56,7 +57,8 @@ import java.util.function.Predicate;
  * one directly, a crossbow arrow catches fire by flying through a fire placed just in front of the cart.
  *
  * <p>The cart is placed in the same moment as the shot, or the target would shove it out of the way. Rails, fire and
- * cart are borrowed into the offhand for that one click, so the held weapon stays drawn and no slot changes.
+ * cart are borrowed into the offhand for that one click, so the held weapon stays drawn and no slot changes. Grass and
+ * other plants in the way are broken first: a fire only goes into empty air.
  */
 public class CartAura extends Module {
     private enum Weapon { Crossbow, FlameBow }
@@ -392,7 +394,7 @@ public class CartAura extends Module {
             BlockState state = mc.level.getBlockState(pos);
             boolean rail = BaseRailBlock.isRail(state);
 
-            if (!rail && !(state.canBeReplaced() && state.getFluidState().isEmpty())) continue;
+            if (!rail && !isPlant(pos) && !(state.canBeReplaced() && state.getFluidState().isEmpty())) continue;
             if (!rail && (!hasRails() || !hasSupport(pos))) continue;
             if (!inReach(pos) || tooClose(pos) || !canSee(aimPoint(pos))) continue;
             if (targetInTheWay(pos)) continue;
@@ -439,8 +441,8 @@ public class CartAura extends Module {
 
             BlockState state = mc.level.getBlockState(pos);
             if (state.getBlock() instanceof BaseFireBlock) return pos;
-            if (state.isAir() && hasSupport(pos) && BaseFireBlock.canBePlacedAt(mc.level, pos, Direction.UP)
-                && !mc.player.getBoundingBox().intersects(new AABB(pos))) {
+            boolean free = isPlant(pos) || state.isAir() && BaseFireBlock.canBePlacedAt(mc.level, pos, Direction.UP);
+            if (free && hasSupport(pos) && !mc.player.getBoundingBox().intersects(new AABB(pos))) {
                 return pos;
             }
         }
@@ -461,6 +463,9 @@ public class CartAura extends Module {
     private void placeGround() {
         if (stepTicks % RETRY_TICKS != 0) return;
 
+        clear(railPos);
+        if (firePos != null) clear(firePos);
+
         if (!BaseRailBlock.isRail(mc.level.getBlockState(railPos))) {
             useOn(stack -> stack.is(ItemTags.RAILS), topOf(railPos.below()));
             if (step == Step.Idle) return;
@@ -468,6 +473,18 @@ public class CartAura extends Module {
         if (firePos != null && !hasFire()) {
             useOn(stack -> stack.is(Items.FLINT_AND_STEEL), topOf(firePos.below()));
         }
+    }
+
+    /** Plants break in one hit, in the same tick the block is placed. */
+    private void clear(BlockPos pos) {
+        if (isPlant(pos)) mc.gameMode.startDestroyBlock(pos, Direction.UP);
+    }
+
+    private boolean isPlant(BlockPos pos) {
+        BlockState state = mc.level.getBlockState(pos);
+        if (state.isAir() || !state.getFluidState().isEmpty() || state.getBlock() instanceof BaseFireBlock) return false;
+
+        return state.getDestroySpeed(mc.level, pos) == 0 && (state.canBeReplaced() || state.getBlock() instanceof VegetationBlock);
     }
 
     private void placeCart() {

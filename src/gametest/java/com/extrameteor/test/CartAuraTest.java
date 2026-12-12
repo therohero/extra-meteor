@@ -76,6 +76,7 @@ public class CartAuraTest implements FabricClientGameTest {
             heldWeaponWins();
             itemsFromTheInventory();
             walkingTargets();
+            plantsInTheWay();
             saysWhatIsMissing();
 
         }
@@ -320,6 +321,31 @@ public class CartAuraTest implements FabricClientGameTest {
             LOG.info("walking {}: ticks per kill {}", weapon, times);
             for (int ticks : times) {
                 if (ticks >= 300) failures.add("walking " + weapon + ": villager survived");
+            }
+        }
+    }
+
+    /** Grass and flowers where the rail and the fire go. */
+    private void plantsInTheWay() {
+        for (Weapon weapon : Weapon.values()) {
+            for (String plant : new String[] { "short_grass", "dandelion", "tall_grass" }) {
+                for (int angle : new int[] { 0, 45, 90, 200 }) {
+                    reset(angle);
+                    give(weapon);
+                    server.runCommand("fill -6 99 -6 6 99 6 minecraft:grass_block");
+                    if (plant.equals("tall_grass")) {
+                        server.runCommand("fill -6 100 -6 6 100 6 minecraft:tall_grass[half=lower] replace minecraft:air strict");
+                        server.runCommand("fill -6 101 -6 6 101 6 minecraft:tall_grass[half=upper] replace minecraft:air strict");
+                    } else {
+                        server.runCommand("fill -6 100 -6 6 100 6 minecraft:" + plant + " replace minecraft:air");
+                    }
+                    context.waitTicks(5);
+                    enable(weapon);
+                    context.waitTicks(35);
+                    int ticks = killOne(3.8, angle);
+                    result(plant + " " + weapon + " at " + angle, ticks, 40);
+                    disable();
+                }
             }
         }
     }
