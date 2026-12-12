@@ -15,6 +15,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `elytra-swap` | Press jump while falling to equip your elytra and glide; landing puts the chestplate back. |
 | `wind-boost` | One key press: jump and launch yourself with a wind charge. |
 | `sprint-reset` | Restarts sprinting after each hit for full knockback (automatic W-tap). |
+| `explosion-warning` | Warns about hissing creepers and lit TNT, and can raise your shield. |
 
 ## Build
 
