@@ -18,6 +18,8 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `explosion-warning` | Warns about hissing creepers and lit TNT, and can raise your shield. |
 | `durability-guard` | Stops you breaking your tools and warns when armor runs low. |
 | `auto-block-explosives` | The moment a TNT cart, end crystal, respawn anchor, bed, primed TNT or swelling creeper threatens you, places blocks in between, choosing the most blast resistant ones you carry. |
+| `fly-follow` | Flies after a chosen player, or whoever is closest, finding its way through mazes. Out of sight it uses the locator bar, or retraces their way, through portals too. |
+| `anti-debuff` | Ignores slowness, levitation, blindness, darkness and nausea. Drinks milk (or honey against poison) to remove the other negative effects. |
 | `cart-aura` | Blows up TNT minecarts at enemies with the Flame bow or crossbow you hold, or one from your hotbar. Rails, carts and flint and steel can be anywhere in your inventory; hotbar carts refill instantly. |
 
 ## Fixes
