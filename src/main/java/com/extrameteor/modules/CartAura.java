@@ -10,6 +10,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.friends.Friends;
 import meteordevelopment.meteorclient.systems.modules.Module;
+import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.entity.SortPriority;
 import meteordevelopment.meteorclient.utils.entity.TargetUtils;
@@ -50,6 +51,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -122,9 +125,10 @@ public class CartAura extends Module {
     private boolean releasing;
     // Hotbar slots that held a cart, as bits. They get the next one.
     private int cartSlots;
-    // Where the last cart went, and until when it counts as ours.
-    private BlockPos ownCart;
-    private long ownCartUntil;
+    // What the last shot needs free of blocks, and until when.
+    private final List<Vec3> flightPath = new ArrayList<>();
+    private BlockPos keptRail, keptFire;
+    private long keptUntil;
 
     public CartAura() {
         super(ExtraMeteor.CATEGORY, "cart-aura", "Blows up TNT minecarts at enemies with a crossbow or a Flame bow.");
@@ -143,9 +147,41 @@ public class CartAura extends Module {
         if (mc.player != null) stop();
     }
 
-    /** Whether a cart here is one this module just placed. */
-    boolean isOwnCart(BlockPos pos) {
-        return isActive() && ownCart != null && mc.level.getGameTime() < ownCartUntil && ownCart.distManhattan(pos) <= 1;
+    /** Whether a block here would get in the way of the current shot. */
+    boolean needsClear(BlockPos pos) {
+        if (!isActive() || mc.level.getGameTime() >= keptUntil) return false;
+        if (pos.equals(keptRail) || pos.equals(keptFire)) return true;
+
+        AABB box = new AABB(pos).inflate(0.05);
+        return flightPath.stream().anyMatch(box::contains);
+    }
+
+    /**
+     * Has auto-block-explosives wall you off from the cart that is about to be placed. This has to happen first: the
+     * cart is gone again before anything could react to it.
+     */
+    private void cover(Vec3 aim) {
+        keptRail = railPos;
+        keptFire = firePos;
+        keptUntil = mc.level.getGameTime() + STEP_TIMEOUT;
+        traceArrow(aim);
+
+        AutoBlockExplosives blocker = Modules.get().get(AutoBlockExplosives.class);
+        if (blocker != null && blocker.isActive()) blocker.shield(Vec3.atBottomCenterOf(railPos).add(0, 0.0625, 0));
+    }
+
+    /** Points along the way the arrow will fly, up to the cart. */
+    private void traceArrow(Vec3 aim) {
+        flightPath.clear();
+        Vec3 position = arrowOrigin();
+        Vec3 velocity = aim.subtract(position).normalize().scale(speed());
+        double length = Math.hypot(railPos.getX() + 0.5 - position.x, railPos.getZ() + 0.5 - position.z);
+
+        for (int tick = 0; tick < 20 && Math.hypot(position.x - mc.player.getX(), position.z - mc.player.getZ()) < length; tick++) {
+            for (int part = 0; part < 16; part++) flightPath.add(position.add(velocity.scale(part / 16.0)));
+            position = position.add(velocity);
+            velocity = velocity.scale(0.99).add(0, -0.05, 0);
+        }
     }
 
     @Override
@@ -313,6 +349,7 @@ public class CartAura extends Module {
             return;
         }
 
+        cover(aim);
         placeCart();
         if (step == Step.Idle) return;
 
@@ -338,6 +375,7 @@ public class CartAura extends Module {
         // The release packet has no rotation, so it goes out right after one that does.
         Rotations.rotate(yawTo(aim), pitchTo(aim), 100, () -> {
             if (!releasing) return;
+            cover(aim);
             placeCart();
             if (step == Step.Idle) return;
 
@@ -499,8 +537,6 @@ public class CartAura extends Module {
         // One from an earlier try may still be waiting.
         if (cart() != null) return;
 
-        ownCart = railPos;
-        ownCartUntil = mc.level.getGameTime() + STEP_TIMEOUT;
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(railPos), Direction.UP, railPos, false);
         useOn(stack -> stack.is(Items.TNT_MINECART), hit);
         refill();

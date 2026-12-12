@@ -50,6 +50,7 @@ public class AutoBlockExplosives extends Module {
     private static final int MAX_BLOCKS = 6;
     private static final int SCAN = 6;
     private static final int OFFHAND_SLOT = 40;
+    private static final float CART_POWER = 6;
 
     private record Explosive(Vec3 center, float power) {}
 
@@ -108,12 +109,7 @@ public class AutoBlockExplosives extends Module {
         if (entity instanceof Creeper creeper && (creeper.getSwellDir() > 0 || creeper.isIgnited())) {
             return new Explosive(entity.position(), creeper.isPowered() ? 6 : 3);
         }
-        if (entity instanceof MinecartTNT) {
-            // Your own cart-aura needs a clear shot at the carts it places.
-            CartAura aura = Modules.get().get(CartAura.class);
-            if (aura != null && aura.isOwnCart(entity.blockPosition())) return null;
-            return new Explosive(entity.position(), 6);
-        }
+        if (entity instanceof MinecartTNT) return new Explosive(entity.position(), CART_POWER);
 
         return null;
     }
@@ -123,6 +119,11 @@ public class AutoBlockExplosives extends Module {
         boolean bed = state.getBlock() instanceof BedBlock && PlayerUtils.getDimension() != Dimension.Overworld;
 
         return anchor || bed ? new Explosive(Vec3.atCenterOf(pos), 5) : null;
+    }
+
+    /** For a cart that is about to be there. */
+    void shield(Vec3 center) {
+        block(new Explosive(center, CART_POWER));
     }
 
     private void block(Explosive explosive) {
@@ -195,6 +196,7 @@ public class AutoBlockExplosives extends Module {
         add(candidates, source, 1);
 
         double reach = mc.player.blockInteractionRange();
+        CartAura aura = Modules.get().get(CartAura.class);
         BlockPos best = null;
         int bestCount = 0;
         double bestDistance = 0;
@@ -205,6 +207,8 @@ public class AutoBlockExplosives extends Module {
             if (distance > reach * reach) continue;
             if (pos.equals(source) && isSourceBlock(source)) continue;
             if (!BlockUtils.canPlaceBlock(pos, true, block)) continue;
+            // Never in the way of your own shot.
+            if (aura != null && aura.needsClear(pos)) continue;
 
             int count = 0;
             for (Vec3 point : exposed) {

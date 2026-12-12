@@ -1,5 +1,6 @@
 package com.extrameteor.test;
 
+import com.extrameteor.modules.AutoBlockExplosives;
 import com.extrameteor.modules.CartAura;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -77,6 +78,7 @@ public class CartAuraTest implements FabricClientGameTest {
             itemsFromTheInventory();
             walkingTargets();
             plantsInTheWay();
+            shieldedShots();
             saysWhatIsMissing();
 
         }
@@ -348,6 +350,60 @@ public class CartAuraTest implements FabricClientGameTest {
                 }
             }
         }
+    }
+
+    /** With auto-block-explosives on, kills stay as fast and hurt a lot less, also with its blocks left standing. */
+    private void shieldedShots() {
+        for (Weapon weapon : Weapon.values()) {
+            float open = 0;
+            float covered = 0;
+            List<String> detail = new ArrayList<>();
+            for (boolean shield : new boolean[] { false, true }) {
+                for (int angle = 0; angle < 360; angle += 45) {
+                    reset(angle);
+                    server.runCommand("fill -7 100 -7 7 104 7 minecraft:air");
+                    server.runCommand("effect clear @p");
+                    server.runCommand("effect give @p minecraft:health_boost infinite 49 true");
+                    server.runCommand("effect give @p minecraft:instant_health 1 10 true");
+                    give(weapon);
+                    server.runCommand("item replace entity @p inventory.9 with minecraft:obsidian 64");
+                    for (int slot = 2; slot < 9; slot++) server.runCommand("item replace entity @p inventory." + slot + " with minecraft:tnt_minecart");
+                    context.waitTicks(10);
+                    setBlocker(shield);
+                    enable(weapon);
+                    context.waitTicks(35);
+                    // The second and third come from other sides while the first blocks still stand.
+                    for (int turn : new int[] { 0, 90, 200 }) {
+                        // Explosions knock you about.
+                        server.runCommand("tp @p 0.5 100 0.5");
+                        context.waitTicks(5);
+                        float before = context.computeOnClient(mc -> mc.player.getHealth());
+                        int ticks = killOne(3.8, angle + turn);
+                        context.waitTicks(10);
+                        float damage = before - context.computeOnClient(mc -> mc.player.getHealth());
+                        if (shield) covered += damage;
+                        else open += damage;
+                        detail.add((shield ? "on " : "off ") + ticks + "t/" + Math.round(damage));
+                        if (ticks >= 100) failures.add("shielded " + shield + " " + weapon + " at " + angle + "+" + turn + ": no kill");
+                        server.runCommand("effect give @p minecraft:instant_health 1 10 true");
+                        context.waitTicks(20);
+                    }
+                    disable();
+                    setBlocker(false);
+                }
+            }
+            LOG.info("shielded {}: damage over 24 shots {} without, {} with; ticks/damage {}", weapon, Math.round(open), Math.round(covered), detail);
+            if (covered > open * 0.6f) failures.add("shielded " + weapon + ": barely less damage");
+        }
+        server.runCommand("effect clear @p");
+        server.runCommand("effect give @p minecraft:resistance infinite 4 true");
+    }
+
+    private void setBlocker(boolean on) {
+        context.runOnClient(mc -> {
+            AutoBlockExplosives blocker = Modules.get().get(AutoBlockExplosives.class);
+            if (blocker.isActive() != on) blocker.toggle();
+        });
     }
 
     private void saysWhatIsMissing() {
