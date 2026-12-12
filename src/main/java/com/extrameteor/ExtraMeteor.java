@@ -4,6 +4,7 @@ import com.extrameteor.commands.FindCommand;
 import com.extrameteor.modules.BetterAttributeSwap;
 import com.extrameteor.modules.ChestMemory;
 import com.extrameteor.modules.AutoLibrarian;
+import com.extrameteor.modules.AutoTrade;
 import com.extrameteor.modules.InstantSteal;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -24,6 +25,7 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new BetterAttributeSwap());
         Modules.get().add(new ChestMemory());
         Modules.get().add(new AutoLibrarian());
+        Modules.get().add(new AutoTrade());
 
         Commands.add(new FindCommand());
     }
