@@ -33,6 +33,7 @@ public class CartAuraTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         this.context = context;
+        if ("reload".equals(System.getenv("ONLY_TEST"))) return;
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             server = world.getServer();
@@ -71,6 +72,13 @@ public class CartAuraTest implements FabricClientGameTest {
             noStrayShots(CartAura.Mode.Crossbow);
             noStrayShots(CartAura.Mode.FlameBow);
             interruptions();
+
+            // Both modules at once must not get in each other's way.
+            context.runOnClient(mc -> Modules.get().get(com.extrameteor.modules.InstantReload.class).toggle());
+            rapidFire(CartAura.Mode.Crossbow);
+            rapidFire(CartAura.Mode.FlameBow);
+            noStrayShots(CartAura.Mode.Crossbow);
+            context.runOnClient(mc -> Modules.get().get(com.extrameteor.modules.InstantReload.class).toggle());
         }
 
         if (!failures.isEmpty()) throw new AssertionError(failures.size() + " cases failed:\n" + String.join("\n", failures));

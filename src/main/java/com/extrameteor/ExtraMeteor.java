@@ -9,6 +9,7 @@ import com.extrameteor.modules.AutoLibrarian;
 import com.extrameteor.modules.AutoTrade;
 import com.extrameteor.modules.AutoFarm;
 import com.extrameteor.modules.ElytraSwap;
+import com.extrameteor.modules.InstantReload;
 import com.extrameteor.modules.WindBoost;
 import com.extrameteor.modules.SprintReset;
 import com.extrameteor.modules.ExplosionWarning;
@@ -42,6 +43,7 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new ExplosionWarning());
         Modules.get().add(new DurabilityGuard());
         Modules.get().add(new CartAura());
+        Modules.get().add(new InstantReload());
 
         Commands.add(new FindCommand());
 
