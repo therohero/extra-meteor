@@ -5,6 +5,7 @@
   "environment": "client",
   "entrypoints": {
     "fabric-client-gametest": [
+      "com.extrameteor.test.AutoBlockTest",
       "com.extrameteor.test.CartAuraTest"
     ]
   }

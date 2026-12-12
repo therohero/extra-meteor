@@ -122,6 +122,9 @@ public class CartAura extends Module {
     private boolean releasing;
     // Hotbar slots that held a cart, as bits. They get the next one.
     private int cartSlots;
+    // Where the last cart went, and until when it counts as ours.
+    private BlockPos ownCart;
+    private long ownCartUntil;
 
     public CartAura() {
         super(ExtraMeteor.CATEGORY, "cart-aura", "Blows up TNT minecarts at enemies with a crossbow or a Flame bow.");
@@ -138,6 +141,11 @@ public class CartAura extends Module {
     public void onDeactivate() {
         cartSlots = 0;
         if (mc.player != null) stop();
+    }
+
+    /** Whether a cart here is one this module just placed. */
+    boolean isOwnCart(BlockPos pos) {
+        return isActive() && ownCart != null && mc.level.getGameTime() < ownCartUntil && ownCart.distManhattan(pos) <= 1;
     }
 
     @Override
@@ -491,6 +499,8 @@ public class CartAura extends Module {
         // One from an earlier try may still be waiting.
         if (cart() != null) return;
 
+        ownCart = railPos;
+        ownCartUntil = mc.level.getGameTime() + STEP_TIMEOUT;
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(railPos), Direction.UP, railPos, false);
         useOn(stack -> stack.is(Items.TNT_MINECART), hit);
         refill();

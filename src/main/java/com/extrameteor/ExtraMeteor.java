@@ -2,6 +2,7 @@ package com.extrameteor;
 
 import com.extrameteor.commands.FindCommand;
 import com.extrameteor.fixes.DoublePositionFix;
+import com.extrameteor.modules.AutoBlockExplosives;
 import com.extrameteor.modules.BetterAttributeSwap;
 import com.extrameteor.modules.CartAura;
 import com.extrameteor.modules.ChestMemory;
@@ -42,6 +43,7 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new ExplosionWarning());
         Modules.get().add(new DurabilityGuard());
         Modules.get().add(new CartAura());
+        Modules.get().add(new AutoBlockExplosives());
 
         Commands.add(new FindCommand());
 
