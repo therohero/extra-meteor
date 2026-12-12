@@ -8,6 +8,7 @@ import com.extrameteor.modules.AutoTrade;
 import com.extrameteor.modules.AutoFarm;
 import com.extrameteor.modules.ElytraSwap;
 import com.extrameteor.modules.WindBoost;
+import com.extrameteor.modules.SprintReset;
 import com.extrameteor.modules.InstantSteal;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -32,6 +33,7 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new AutoFarm());
         Modules.get().add(new ElytraSwap());
         Modules.get().add(new WindBoost());
+        Modules.get().add(new SprintReset());
 
         Commands.add(new FindCommand());
     }

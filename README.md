@@ -14,6 +14,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `auto-farm` | Harvests ripe crops around you and replants them. |
 | `elytra-swap` | Press jump while falling to equip your elytra and glide; landing puts the chestplate back. |
 | `wind-boost` | One key press: jump and launch yourself with a wind charge. |
+| `sprint-reset` | Restarts sprinting after each hit for full knockback (automatic W-tap). |
 
 ## Build
 
