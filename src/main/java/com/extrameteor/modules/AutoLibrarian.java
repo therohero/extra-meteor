@@ -62,16 +62,8 @@ public class AutoLibrarian extends Module {
         .build()
     );
 
-    private final Setting<Integer> delay = sgGeneral.add(new IntSetting.Builder()
-        .name("delay")
-        .description("Ticks to wait between steps.")
-        .defaultValue(4)
-        .range(0, 40)
-        .sliderRange(0, 20)
-        .build()
-    );
-
     private static final int TIMEOUT = 200;
+    private static final int STEP_DELAY = 4;
 
     private BlockPos lectern;
     private Villager villager;
@@ -232,7 +224,7 @@ public class AutoLibrarian extends Module {
     private void next(State newState) {
         state = newState;
         ticksInState = 0;
-        wait = delay.get();
+        wait = STEP_DELAY;
     }
 
     private void stop(String reason) {

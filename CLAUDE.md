@@ -7,6 +7,7 @@ Extra Meteor is a Meteor Client addon for Minecraft 26.3 (Fabric, JDK 25).
 ## Workflow
 
 - Always commit when you have changed something. Commit each finished piece of work on its own, without waiting to be asked. Do not push unless asked.
+- Keep module settings to a minimum. Only add one for a choice players really make; fix tuning values as constants.
 - Do not spend effort on anti-cheat flags or bypasses; they are not a priority for this addon.
 
 ## Commands

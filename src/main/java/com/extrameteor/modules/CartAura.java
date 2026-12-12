@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
-import meteordevelopment.meteorclient.settings.IntSetting;
+import meteordevelopment.meteorclient.systems.friends.Friends;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -26,7 +26,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
@@ -57,13 +62,16 @@ public class CartAura extends Module {
     private enum Step { Idle, Load, Rail, Cart, Fire, Draw, Shoot }
 
     private static final double CROSSBOW_SPEED = 3.15;
+    private static final double PLACE_RANGE = 4.5;
+    private static final double MIN_HEALTH = 10;
+    private static final int DRAW_TICKS = 8;
+    private static final int COOLDOWN = 5;
     private static final int STEP_TIMEOUT = 60;
     private static final int RETRY_TICKS = 10;
     private static final Color SIDE = new Color(255, 120, 0, 50);
     private static final Color LINE = new Color(255, 120, 0, 255);
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
-    private final SettingGroup sgSafety = settings.createGroup("Safety");
 
     private final Setting<Mode> mode = sgGeneral.add(new EnumSetting.Builder<Mode>()
         .name("mode")
@@ -72,60 +80,23 @@ public class CartAura extends Module {
         .build()
     );
 
+    private final Setting<Boolean> onlyPlayers = sgGeneral.add(new BoolSetting.Builder()
+        .name("only-players")
+        .description("Ignores mobs.")
+        .defaultValue(true)
+        .build()
+    );
+
     private final Setting<Double> targetRange = sgGeneral.add(new DoubleSetting.Builder()
         .name("target-range")
-        .description("How far away a player may be targeted.")
+        .description("How far away something may be targeted.")
         .defaultValue(8.0)
         .range(1.0, 16.0)
         .sliderRange(1.0, 16.0)
         .build()
     );
 
-    private final Setting<Double> placeRange = sgGeneral.add(new DoubleSetting.Builder()
-        .name("place-range")
-        .description("How far away rails, carts and fire are placed.")
-        .defaultValue(4.5)
-        .range(1.0, 6.0)
-        .sliderRange(1.0, 6.0)
-        .build()
-    );
-
-    private final Setting<Integer> delay = sgGeneral.add(new IntSetting.Builder()
-        .name("delay")
-        .description("Extra ticks between steps.")
-        .defaultValue(0)
-        .range(0, 10)
-        .sliderRange(0, 10)
-        .build()
-    );
-
-    private final Setting<Integer> cooldown = sgGeneral.add(new IntSetting.Builder()
-        .name("cooldown")
-        .description("Ticks to wait after a shot before the next cart.")
-        .defaultValue(10)
-        .range(0, 100)
-        .sliderRange(0, 40)
-        .build()
-    );
-
-    private final Setting<Integer> drawTicks = sgGeneral.add(new IntSetting.Builder()
-        .name("draw-ticks")
-        .description("How long the bow is drawn. 20 is a full draw.")
-        .defaultValue(8)
-        .range(4, 20)
-        .sliderRange(4, 20)
-        .visible(() -> mode.get() != Mode.Crossbow)
-        .build()
-    );
-
-    private final Setting<Boolean> swapBack = sgGeneral.add(new BoolSetting.Builder()
-        .name("swap-back")
-        .description("Returns to your previous slot afterwards.")
-        .defaultValue(true)
-        .build()
-    );
-
-    private final Setting<Double> minSelfDistance = sgSafety.add(new DoubleSetting.Builder()
+    private final Setting<Double> minSelfDistance = sgGeneral.add(new DoubleSetting.Builder()
         .name("min-self-distance")
         .description("Carts closer to you than this are never placed or shot.")
         .defaultValue(4.0)
@@ -134,24 +105,8 @@ public class CartAura extends Module {
         .build()
     );
 
-    private final Setting<Double> minHealth = sgSafety.add(new DoubleSetting.Builder()
-        .name("min-health")
-        .description("Does nothing while your health and absorption are below this.")
-        .defaultValue(10.0)
-        .range(0.0, 36.0)
-        .sliderRange(0.0, 36.0)
-        .build()
-    );
-
-    private final Setting<Boolean> pauseOnUse = sgSafety.add(new BoolSetting.Builder()
-        .name("pause-on-use")
-        .description("Waits while you eat, block or otherwise use an item.")
-        .defaultValue(true)
-        .build()
-    );
-
     private Step step = Step.Idle;
-    private Player target;
+    private LivingEntity target;
     private BlockPos railPos;
     private BlockPos firePos;
     private boolean crossbow;
@@ -160,6 +115,8 @@ public class CartAura extends Module {
     private int wait;
     private boolean holdingUse;
     private boolean releasing;
+    // Hotbar slots that held a cart, as bits. They get the next one.
+    private int cartSlots;
 
     public CartAura() {
         super(ExtraMeteor.CATEGORY, "cart-aura", "Blows up TNT minecarts at enemies with a crossbow or a Flame bow.");
@@ -173,6 +130,7 @@ public class CartAura extends Module {
     @Override
     public void onDeactivate() {
         finish();
+        cartSlots = 0;
     }
 
     @Override
@@ -183,12 +141,13 @@ public class CartAura extends Module {
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null) return;
+        refill();
         if (wait > 0) {
             wait--;
             return;
         }
 
-        if (mc.gui.screen() != null || mc.player.isSpectator() || PlayerUtils.getTotalHealth() < minHealth.get()) {
+        if (mc.gui.screen() != null || mc.player.isSpectator() || PlayerUtils.getTotalHealth() < MIN_HEALTH) {
             finish();
             return;
         }
@@ -215,6 +174,12 @@ public class CartAura extends Module {
         }
     }
 
+    // Catches carts you placed by hand during this tick.
+    @EventHandler
+    private void onTickEnd(TickEvent.Post event) {
+        if (mc.player != null) refill();
+    }
+
     @EventHandler
     private void onRender(Render3DEvent event) {
         if (step == Step.Idle || railPos == null) return;
@@ -224,9 +189,9 @@ public class CartAura extends Module {
 
     /** Picks a target, a weapon and a spot. */
     private void start() {
-        if (pauseOnUse.get() && mc.player.isUsingItem()) return;
+        if (mc.player.isUsingItem()) return;
 
-        target = TargetUtils.getPlayerTarget(targetRange.get(), SortPriority.LowestDistance);
+        target = findTarget();
         if (target == null) return;
         if (!has(stack -> stack.is(Items.TNT_MINECART))) return;
 
@@ -248,6 +213,48 @@ public class CartAura extends Module {
 
         originSlot = mc.player.getInventory().getSelectedSlot();
         next(Step.Rail);
+    }
+
+    private LivingEntity findTarget() {
+        if (onlyPlayers.get()) return TargetUtils.getPlayerTarget(targetRange.get(), SortPriority.LowestDistance);
+        return (LivingEntity) TargetUtils.get(this::isTarget, SortPriority.LowestDistance);
+    }
+
+    private boolean isTarget(Entity entity) {
+        if (!(entity instanceof LivingEntity living) || living == mc.player || !living.isAlive()) return false;
+        if (living instanceof ArmorStand || (living instanceof TamableAnimal pet && pet.isTame())) return false;
+        if (living instanceof Player player && (player.isCreative() || player.isSpectator() || !Friends.get().shouldAttack(player))) return false;
+
+        return PlayerUtils.distanceTo(living) <= targetRange.get();
+    }
+
+    /** Moves the next cart into a used up hotbar slot, in the same tick the last one was placed. */
+    private void refill() {
+        if (mc.gui.screen() != null || mc.player.containerMenu != mc.player.inventoryMenu) return;
+
+        boolean hasCart = false;
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = mc.player.getInventory().getItem(slot);
+            if (stack.is(Items.TNT_MINECART)) {
+                cartSlots |= 1 << slot;
+                hasCart = true;
+            } else if (!stack.isEmpty()) {
+                cartSlots &= ~(1 << slot);
+            }
+        }
+
+        for (int slot = 0; slot < 9; slot++) {
+            if (!mc.player.getInventory().getItem(slot).isEmpty()) continue;
+            // With no cart in the hotbar at all, any free slot will do.
+            if ((cartSlots & 1 << slot) == 0 && (hasCart || cartSlots != 0)) continue;
+
+            FindItemResult stored = InvUtils.find(stack -> stack.is(Items.TNT_MINECART), 9, 35);
+            if (!stored.found()) return;
+
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, stored.slot(), slot, ContainerInput.SWAP, mc.player);
+            cartSlots |= 1 << slot;
+            hasCart = true;
+        }
     }
 
     private boolean choosePosition(boolean withFire) {
@@ -350,6 +357,7 @@ public class CartAura extends Module {
         if (stepTicks % RETRY_TICKS == 1) {
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(railPos), Direction.UP, railPos, false);
             useOn(InvUtils.findInHotbar(Items.TNT_MINECART), hit);
+            refill();
         }
     }
 
@@ -390,7 +398,7 @@ public class CartAura extends Module {
         mc.player.setXRot(pitch);
 
         finish();
-        wait = cooldown.get();
+        wait = COOLDOWN;
     }
 
     private void draw() {
@@ -403,7 +411,7 @@ public class CartAura extends Module {
         }
 
         InteractionHand hand = select(item);
-        float power = BowItem.getPowerForTime(drawTicks.get());
+        float power = BowItem.getPowerForTime(DRAW_TICKS);
         Vec3 aim = compensate(aimPoint(railPos), power * 3);
         double yaw = Rotations.getYaw(aim);
         double pitch = Rotations.getPitch(aim);
@@ -411,7 +419,7 @@ public class CartAura extends Module {
         if (!mc.player.isUsingItem()) {
             Rotations.rotate(yaw, pitch);
             startUsing(hand);
-        } else if (mc.player.getTicksUsingItem() < drawTicks.get()) {
+        } else if (mc.player.getTicksUsingItem() < DRAW_TICKS) {
             Rotations.rotate(yaw, pitch);
         } else {
             releasing = true;
@@ -420,7 +428,7 @@ public class CartAura extends Module {
                 if (!releasing) return;
                 stopUsing();
                 finish();
-                wait = cooldown.get();
+                wait = COOLDOWN;
             });
         }
     }
@@ -464,7 +472,6 @@ public class CartAura extends Module {
     private void next(Step newStep) {
         step = newStep;
         stepTicks = 0;
-        wait = delay.get();
     }
 
     private void finish() {
@@ -475,7 +482,7 @@ public class CartAura extends Module {
                 InvUtils.swap((selected + 1) % 9, false);
                 InvUtils.swap(selected, false);
             }
-            if (swapBack.get()) InvUtils.swap(originSlot, false);
+            InvUtils.swap(originSlot, false);
         }
         stopUsing();
 
@@ -498,7 +505,7 @@ public class CartAura extends Module {
     }
 
     private boolean inReach(BlockPos pos) {
-        return mc.player.getEyePosition().distanceTo(Vec3.atBottomCenterOf(pos)) <= placeRange.get();
+        return mc.player.getEyePosition().distanceTo(Vec3.atBottomCenterOf(pos)) <= PLACE_RANGE;
     }
 
     private boolean tooClose(BlockPos pos) {

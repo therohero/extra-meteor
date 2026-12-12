@@ -11,7 +11,6 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
-import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -44,17 +43,9 @@ import java.util.Map;
 /** Records what is inside every container you open, for the .find command. */
 public class ChestMemory extends Module {
     private static final int OPEN_TIMEOUT = 40;
+    private static final int HIGHLIGHT_SECONDS = 30;
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
-
-    private final Setting<Integer> highlightSeconds = sgGeneral.add(new IntSetting.Builder()
-        .name("highlight-seconds")
-        .description("How long search results stay highlighted.")
-        .defaultValue(30)
-        .range(1, 600)
-        .sliderRange(5, 120)
-        .build()
-    );
 
     private final Setting<Boolean> tracers = sgGeneral.add(new BoolSetting.Builder()
         .name("tracers")
@@ -90,7 +81,7 @@ public class ChestMemory extends Module {
     public void highlight(List<BlockPos> positions) {
         highlighted.clear();
         highlighted.addAll(positions);
-        highlightTicks = highlightSeconds.get() * 20;
+        highlightTicks = HIGHLIGHT_SECONDS * 20;
     }
 
     public void clearHighlight() {

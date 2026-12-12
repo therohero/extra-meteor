@@ -32,6 +32,8 @@ public class ExplosionWarning extends Module {
     private static final Color SIDE = new Color(255, 40, 40, 50);
     private static final Color LINE = new Color(255, 40, 40, 255);
 
+    private static final double SHIELD_RANGE = 7;
+
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
     private final Setting<Double> range = sgGeneral.add(new DoubleSetting.Builder()
@@ -43,27 +45,10 @@ public class ExplosionWarning extends Module {
         .build()
     );
 
-    private final Setting<Boolean> sound = sgGeneral.add(new BoolSetting.Builder()
-        .name("sound")
-        .description("Pings when a new threat appears.")
-        .defaultValue(true)
-        .build()
-    );
-
     private final Setting<Boolean> autoShield = sgGeneral.add(new BoolSetting.Builder()
         .name("auto-shield")
         .description("Faces the closest threat and blocks. The shield must be in your main hand, or in your offhand with a sword, pickaxe or nothing in the main hand.")
         .defaultValue(true)
-        .build()
-    );
-
-    private final Setting<Double> shieldRange = sgGeneral.add(new DoubleSetting.Builder()
-        .name("shield-range")
-        .description("Distance from which the shield goes up.")
-        .defaultValue(7.0)
-        .range(2.0, 16.0)
-        .sliderRange(2.0, 16.0)
-        .visible(autoShield::get)
         .build()
     );
 
@@ -99,7 +84,7 @@ public class ExplosionWarning extends Module {
 
             if (!reported.contains(entity.getId())) {
                 warning("%s %.0f blocks away!", entity.getName().getString(), mc.player.distanceTo(entity));
-                if (sound.get()) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 2.0f));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 2.0f));
             }
         }
 
@@ -107,7 +92,7 @@ public class ExplosionWarning extends Module {
         reported.clear();
         reported.addAll(present);
 
-        if (autoShield.get() && canBlock() && closest != null && mc.player.distanceTo(closest) <= shieldRange.get()) {
+        if (autoShield.get() && canBlock() && closest != null && mc.player.distanceTo(closest) <= SHIELD_RANGE) {
             Rotations.rotate(Rotations.getYaw(closest), Rotations.getPitch(closest));
             mc.options.keyUse.setDown(true);
             blocking = true;

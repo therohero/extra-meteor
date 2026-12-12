@@ -17,7 +17,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `sprint-reset` | Restarts sprinting after each hit for full knockback (automatic W-tap). |
 | `explosion-warning` | Warns about hissing creepers and lit TNT, and can raise your shield. |
 | `durability-guard` | Stops you breaking your tools and warns when armor runs low. |
-| `cart-aura` | Blows up TNT minecarts at enemies: rail and cart, then a Flame bow, or flint and steel plus a crossbow. Needs everything in your hotbar. |
+| `cart-aura` | Blows up TNT minecarts at enemies: rail and cart, then a Flame bow, or flint and steel plus a crossbow. Needs them in your hotbar; carts refill instantly from your inventory. |
 
 ## Build
 

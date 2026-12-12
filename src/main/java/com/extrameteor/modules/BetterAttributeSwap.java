@@ -5,8 +5,6 @@ import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
 import meteordevelopment.meteorclient.events.entity.player.DoAttackEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.BoolSetting;
-import meteordevelopment.meteorclient.settings.DoubleSetting;
-import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -32,9 +30,11 @@ import java.util.function.Predicate;
  * attack charge of the previously held item is kept.
  */
 public class BetterAttributeSwap extends Module {
+    private static final double DENSITY_MIN_FALL = 8;
+    private static final double BREACH_MAX_FALL = 7;
+    private static final double REACH_MIN_FALL = 1.6;
+
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
-    private final SettingGroup sgFall = settings.createGroup("Fall Distances");
-    private final SettingGroup sgSwapBack = settings.createGroup("Swap Back");
 
     private final Setting<Boolean> shieldBreak = sgGeneral.add(new BoolSetting.Builder()
         .name("shield-break")
@@ -71,56 +71,15 @@ public class BetterAttributeSwap extends Module {
         .build()
     );
 
-    private final Setting<Double> densityMinFall = sgFall.add(new DoubleSetting.Builder()
-        .name("density-min-fall")
-        .description("Fall distance from which the Density mace is used.")
-        .defaultValue(8.0)
-        .range(1.6, 50.0)
-        .sliderRange(1.6, 50.0)
-        .visible(densityMace::get)
-        .build()
-    );
-
-    private final Setting<Double> breachMaxFall = sgFall.add(new DoubleSetting.Builder()
-        .name("breach-max-fall")
-        .description("Fall distance above which the Breach mace is no longer used.")
-        .defaultValue(7.0)
-        .range(0.0, 50.0)
-        .sliderRange(0.0, 50.0)
-        .visible(breachSwap::get)
-        .build()
-    );
-
-    private final Setting<Double> reachMinFall = sgFall.add(new DoubleSetting.Builder()
-        .name("reach-min-fall")
-        .description("Fall distance needed for the reach swap.")
-        .defaultValue(1.6)
-        .range(1.6, 10.0)
-        .sliderRange(1.6, 10.0)
-        .visible(reachSwap::get)
-        .build()
-    );
-
-    private final Setting<Boolean> swapBack = sgSwapBack.add(new BoolSetting.Builder()
+    private final Setting<Boolean> swapBack = sgGeneral.add(new BoolSetting.Builder()
         .name("swap-back")
         .description("Selects the previous slot again after the hit.")
         .defaultValue(true)
         .build()
     );
 
-    private final Setting<Integer> swapBackDelay = sgSwapBack.add(new IntSetting.Builder()
-        .name("swap-back-delay")
-        .description("Ticks before swapping back. 1 is the very next tick.")
-        .defaultValue(1)
-        .range(1, 20)
-        .sliderRange(1, 20)
-        .visible(swapBack::get)
-        .build()
-    );
-
     private int originSlot = -1;
     private int swappedSlot = -1;
-    private int backTicks;
     // A click fires both attack events, so only the first one in a tick may swap.
     private boolean swappedThisTick;
 
@@ -156,7 +115,6 @@ public class BetterAttributeSwap extends Module {
         // Leave the slot alone if you changed it yourself.
         boolean unchanged = mc.player.getInventory().getSelectedSlot() == swappedSlot;
         if (unchanged && swapBack.get()) {
-            if (--backTicks > 0) return;
             InvUtils.swap(originSlot, false);
         }
 
@@ -180,7 +138,6 @@ public class BetterAttributeSwap extends Module {
 
         if (swappedSlot < 0) originSlot = current;
         swappedSlot = slot;
-        backTicks = swapBackDelay.get();
         swappedThisTick = true;
     }
 
@@ -190,16 +147,16 @@ public class BetterAttributeSwap extends Module {
             return this::isAxe;
         }
 
-        if (densityMace.get() && isFalling(densityMinFall.get()) && has(this::isDensityMace)) {
+        if (densityMace.get() && isFalling(DENSITY_MIN_FALL) && has(this::isDensityMace)) {
             return this::isDensityMace;
         }
 
-        boolean deepFall = isFalling(0) && mc.player.fallDistance > breachMaxFall.get();
+        boolean deepFall = isFalling(0) && mc.player.fallDistance > BREACH_MAX_FALL;
         if (breachSwap.get() && !deepFall && wearsArmor(target) && has(this::isBreachMace)) {
             return this::isBreachMace;
         }
 
-        if (reachSwap.get() && held.is(ItemTags.SPEARS) && isFalling(reachMinFall.get()) && has(this::isMace)) {
+        if (reachSwap.get() && held.is(ItemTags.SPEARS) && isFalling(REACH_MIN_FALL) && has(this::isMace)) {
             return this::isMace;
         }
 

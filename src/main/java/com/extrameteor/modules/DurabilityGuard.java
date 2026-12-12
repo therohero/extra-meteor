@@ -4,7 +4,6 @@ import com.extrameteor.ExtraMeteor;
 import meteordevelopment.meteorclient.events.entity.player.DoAttackEvent;
 import meteordevelopment.meteorclient.events.entity.player.StartBreakingBlockEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
@@ -23,20 +22,12 @@ public class DurabilityGuard extends Module {
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
-    private final Setting<Boolean> protectTools = sgGeneral.add(new BoolSetting.Builder()
-        .name("protect-tools")
-        .description("Blocks mining and attacking with a nearly broken item.")
-        .defaultValue(true)
-        .build()
-    );
-
     private final Setting<Integer> minUses = sgGeneral.add(new IntSetting.Builder()
         .name("min-uses")
         .description("Uses left at which an item is protected.")
         .defaultValue(10)
         .range(1, 200)
         .sliderRange(1, 100)
-        .visible(protectTools::get)
         .build()
     );
 
@@ -88,7 +79,7 @@ public class DurabilityGuard extends Module {
     }
 
     private boolean isProtected() {
-        if (mc.player == null || !protectTools.get()) return false;
+        if (mc.player == null) return false;
 
         ItemStack held = mc.player.getMainHandItem();
         if (!held.isDamageableItem() || usesLeft(held) > minUses.get()) return false;

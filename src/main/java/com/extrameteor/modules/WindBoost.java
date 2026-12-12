@@ -2,9 +2,6 @@ package com.extrameteor.modules;
 
 import com.extrameteor.ExtraMeteor;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.settings.BoolSetting;
-import meteordevelopment.meteorclient.settings.Setting;
-import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
@@ -14,15 +11,6 @@ import net.minecraft.world.item.Items;
 
 /** One key press: jump and throw a wind charge at your feet in the same tick, then switch off. */
 public class WindBoost extends Module {
-    private final SettingGroup sgGeneral = settings.getDefaultGroup();
-
-    private final Setting<Boolean> jump = sgGeneral.add(new BoolSetting.Builder()
-        .name("jump")
-        .description("Jumps together with the throw.")
-        .defaultValue(true)
-        .build()
-    );
-
     public WindBoost() {
         super(ExtraMeteor.CATEGORY, "wind-boost", "Launches you with a wind charge. Bind it to a key.");
     }
@@ -53,7 +41,7 @@ public class WindBoost extends Module {
 
         float pitch = mc.player.getXRot();
         mc.player.setXRot(90);
-        if (jump.get() && mc.player.onGround()) mc.player.jumpFromGround();
+        if (mc.player.onGround()) mc.player.jumpFromGround();
         mc.gameMode.useItem(mc.player, hand);
         mc.player.setXRot(pitch);
     }

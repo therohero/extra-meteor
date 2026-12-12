@@ -4,7 +4,6 @@ import com.extrameteor.ExtraMeteor;
 import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.BoolSetting;
-import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -16,15 +15,6 @@ import net.minecraft.world.entity.player.Player;
 /** Restarts your sprint after each hit, so the next one has sprint knockback again. An automatic W-tap. */
 public class SprintReset extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
-
-    private final Setting<Integer> delay = sgGeneral.add(new IntSetting.Builder()
-        .name("delay")
-        .description("Ticks after the hit before sprinting again.")
-        .defaultValue(1)
-        .range(1, 10)
-        .sliderRange(1, 10)
-        .build()
-    );
 
     private final Setting<Boolean> onlyPlayers = sgGeneral.add(new BoolSetting.Builder()
         .name("only-players")
@@ -49,7 +39,7 @@ public class SprintReset extends Module {
         if (mc.player == null || !mc.player.isSprinting()) return;
         if (!(event.entity instanceof LivingEntity) || (onlyPlayers.get() && !(event.entity instanceof Player))) return;
 
-        ticks = delay.get();
+        ticks = 1;
     }
 
     @EventHandler

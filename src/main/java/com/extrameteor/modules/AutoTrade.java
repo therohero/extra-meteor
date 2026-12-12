@@ -3,7 +3,6 @@ package com.extrameteor.modules;
 import com.extrameteor.ExtraMeteor;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.BoolSetting;
-import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.ItemListSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
@@ -22,6 +21,7 @@ import java.util.List;
 /** Uses up the trades you care about whenever a villager's screen is open. */
 public class AutoTrade extends Module {
     private static final int MAX_FAILURES = 3;
+    private static final int CLICK_DELAY = 3;
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
@@ -34,15 +34,6 @@ public class AutoTrade extends Module {
     private final Setting<List<Item>> buy = sgGeneral.add(new ItemListSetting.Builder()
         .name("buy")
         .description("Items to get, such as golden carrots.")
-        .build()
-    );
-
-    private final Setting<Integer> delay = sgGeneral.add(new IntSetting.Builder()
-        .name("delay")
-        .description("Ticks between clicks.")
-        .defaultValue(3)
-        .range(1, 20)
-        .sliderRange(1, 20)
         .build()
     );
 
@@ -80,13 +71,13 @@ public class AutoTrade extends Module {
             selected = -1;
             failures = 0;
             skipped = 0;
-            wait = delay.get();
+            wait = CLICK_DELAY;
         }
 
         MerchantOffers offers = menu.getOffers();
         boolean configured = !sell.get().isEmpty() || !buy.get().isEmpty();
         if (!configured || offers.isEmpty() || --wait > 0) return;
-        wait = delay.get();
+        wait = CLICK_DELAY;
 
         if (selected < 0) select(offers);
         else take(offers);

@@ -4,8 +4,6 @@ import com.extrameteor.ExtraMeteor;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
-import meteordevelopment.meteorclient.settings.IntSetting;
-import meteordevelopment.meteorclient.settings.ItemListSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -29,7 +27,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /** Harvests ripe crops around you and plants them again. */
@@ -45,43 +42,9 @@ public class AutoFarm extends Module {
         .build()
     );
 
-    private final Setting<Integer> perTick = sgGeneral.add(new IntSetting.Builder()
-        .name("blocks-per-tick")
-        .description("Most crops handled in one tick.")
-        .defaultValue(1)
-        .range(1, 10)
-        .sliderRange(1, 10)
-        .build()
-    );
-
-    private final Setting<Integer> delay = sgGeneral.add(new IntSetting.Builder()
-        .name("delay")
-        .description("Ticks between actions.")
-        .defaultValue(1)
-        .range(0, 20)
-        .sliderRange(0, 20)
-        .build()
-    );
-
     private final Setting<Boolean> replant = sgGeneral.add(new BoolSetting.Builder()
         .name("replant")
         .description("Plants empty farmland and soul sand from your hotbar.")
-        .defaultValue(true)
-        .build()
-    );
-
-    private final Setting<List<Item>> seeds = sgGeneral.add(new ItemListSetting.Builder()
-        .name("seeds")
-        .description("What may be planted.")
-        .defaultValue(Items.WHEAT_SEEDS, Items.CARROT, Items.POTATO, Items.BEETROOT_SEEDS, Items.NETHER_WART)
-        .filter(item -> seedBlock(item) != null)
-        .visible(replant::get)
-        .build()
-    );
-
-    private final Setting<Boolean> rotate = sgGeneral.add(new BoolSetting.Builder()
-        .name("rotate")
-        .description("Looks at each crop.")
         .defaultValue(true)
         .build()
     );
@@ -107,25 +70,26 @@ public class AutoFarm extends Module {
             return;
         }
 
-        int done = 0;
+        boolean done = false;
         BlockPos center = mc.player.blockPosition();
         int reach = (int) Math.ceil(range.get());
 
         for (BlockPos mutable : BlockPos.betweenClosed(center.offset(-reach, -2, -reach), center.offset(reach, 2, reach))) {
-            if (done >= perTick.get()) break;
             if (!PlayerUtils.isWithin(Vec3.atCenterOf(mutable), range.get())) continue;
 
             BlockPos pos = mutable.immutable();
             BlockState state = mc.level.getBlockState(pos);
             if (isRipe(state)) {
                 harvest(pos, state);
-                done++;
-            } else if (replant.get() && state.isAir() && plant(pos)) {
-                done++;
+                done = true;
+            } else if (replant.get() && state.isAir()) {
+                done = plant(pos);
             }
+            // One crop per tick.
+            if (done) break;
         }
 
-        if (done > 0) wait = delay.get();
+        if (done) wait = 1;
     }
 
     private boolean isRipe(BlockState state) {
@@ -147,7 +111,7 @@ public class AutoFarm extends Module {
         FindItemResult seed = InvUtils.findInHotbar(stack -> {
             Item item = stack.getItem();
             Block block = seedBlock(item);
-            if (block == null || !seeds.get().contains(item)) return false;
+            if (block == null) return false;
             if ((block == Blocks.NETHER_WART) != soulSand) return false;
             return previous == null || block == previous;
         });
@@ -168,8 +132,7 @@ public class AutoFarm extends Module {
     }
 
     private void act(BlockPos pos, Runnable action) {
-        if (rotate.get()) Rotations.rotate(Rotations.getYaw(pos), Rotations.getPitch(pos), action);
-        else action.run();
+        Rotations.rotate(Rotations.getYaw(pos), Rotations.getPitch(pos), action);
     }
 
     private static Block seedBlock(Item item) {
