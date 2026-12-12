@@ -19,7 +19,7 @@ Extra Meteor is a Meteor Client addon for Minecraft 26.3 (Fabric, JDK 25).
 
 There are no tests or linter. A successful build only shows that the code compiles; behavior has to be checked in game.
 
-**Building has a side effect:** `installMod` (in `build.gradle.kts`) runs after `jar`, deletes older `extra-meteor-*.jar` files from the Prism Launcher instance "meteor client und normale mods" and copies the new one in. Replacing the jar while that game is running can crash it.
+**Building has a side effect:** `installMod` (in `build.gradle.kts`) runs after `jar`, deletes older `extra-meteor-*.jar` files from the Prism Launcher instance "meteor client und normale mods" and copies the new one in. Replacing the jar while that game is running can crash it. While the game runs, build with `-Pmods_dir=/nonexistent`, which skips the install.
 
 ## Architecture
 
@@ -28,6 +28,7 @@ There are no tests or linter. A successful build only shows that the code compil
 - Modules hook the game through Meteor's event bus. There are no mixins yet; adding one needs a `*.mixins.json` in resources and a `mixins` entry in `fabric.mod.json`.
 - Versions, including the addon's own `mod-version`, live in `gradle/libs.versions.toml`. `processResources` expands them into `fabric.mod.json`.
 - A new module also gets a row in the table in `README.md`.
+- Commands live in `commands/` and are added with `Commands.add` in `onInitialize()`. `.find` searches what `chest-memory` recorded; `chests/ChestStore` keeps it as JSON under `meteor-client/extra-meteor/chests/`.
 
 ## Looking up APIs
 
