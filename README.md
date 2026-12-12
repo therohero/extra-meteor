@@ -9,6 +9,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `instant-steal` | Takes everything from a container the moment it opens. |
 | `better-attribute-swap` | Swaps to the right item (axe, mace, sword) in the same tick as your hit on a player. |
 | `chest-memory` | Remembers what is in every container you open. `.find <item or enchantment>` lists and highlights where it is. |
+| `auto-librarian` | Rerolls a librarian until it sells a chosen enchanted book. Stand next to the lectern and look at it when enabling. |
 
 ## Build
 
