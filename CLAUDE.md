@@ -31,6 +31,10 @@ There are no tests or linter. A successful build only shows that the code compil
 - A new module also gets a row in the table in `README.md`.
 - Commands live in `commands/` and are added with `Commands.add` in `onInitialize()`. `.find` searches what `chest-memory` recorded; `chests/ChestStore` keeps it as JSON under `meteor-client/extra-meteor/chests/`.
 
+## Server behaviour
+
+- The 26.3 server kicks ("invalid move player packet") on a second position packet between two `ServerboundClientTickEndPacket`s. `fixes/DoublePositionFix` sends a tick end in between for every module, so do not add a second workaround.
+
 ## Looking up APIs
 
 Minecraft 26.3 is unobfuscated, so code uses Mojang's names directly. Meteor tracks a `SNAPSHOT` and its API changes between Minecraft versions, so check signatures against the jars instead of relying on memory:

@@ -19,6 +19,10 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `durability-guard` | Stops you breaking your tools and warns when armor runs low. |
 | `cart-aura` | Blows up TNT minecarts at enemies: rail and cart, then a Flame bow, or flint and steel plus a crossbow. Needs them in your hotbar; carts refill instantly from your inventory. |
 
+## Fixes
+
+Always on: modules that send two position packets in one tick, such as Meteor's `criticals`, no longer get you kicked with "invalid move player packet".
+
 ## Build
 
 Requires JDK 25.

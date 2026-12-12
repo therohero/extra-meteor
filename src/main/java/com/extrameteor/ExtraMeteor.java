@@ -1,7 +1,7 @@
 package com.extrameteor;
 
 import com.extrameteor.commands.FindCommand;
-import com.extrameteor.debug.MovementLog;
+import com.extrameteor.fixes.DoublePositionFix;
 import com.extrameteor.modules.BetterAttributeSwap;
 import com.extrameteor.modules.CartAura;
 import com.extrameteor.modules.ChestMemory;
@@ -45,8 +45,8 @@ public class ExtraMeteor extends MeteorAddon {
 
         Commands.add(new FindCommand());
 
-        // Temporary: see MovementLog.
-        MeteorClient.EVENT_BUS.subscribe(new MovementLog());
+        // Always on: without it some Meteor modules get you kicked.
+        MeteorClient.EVENT_BUS.subscribe(new DoublePositionFix());
     }
 
     @Override
