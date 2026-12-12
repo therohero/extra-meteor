@@ -1,6 +1,7 @@
 package com.extrameteor;
 
 import com.extrameteor.commands.FindCommand;
+import com.extrameteor.debug.MovementLog;
 import com.extrameteor.modules.BetterAttributeSwap;
 import com.extrameteor.modules.CartAura;
 import com.extrameteor.modules.ChestMemory;
@@ -14,6 +15,7 @@ import com.extrameteor.modules.ExplosionWarning;
 import com.extrameteor.modules.DurabilityGuard;
 import com.extrameteor.modules.InstantSteal;
 import com.mojang.logging.LogUtils;
+import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
 import meteordevelopment.meteorclient.commands.Commands;
 import meteordevelopment.meteorclient.systems.modules.Category;
@@ -42,6 +44,9 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new CartAura());
 
         Commands.add(new FindCommand());
+
+        // Temporary: see MovementLog.
+        MeteorClient.EVENT_BUS.subscribe(new MovementLog());
     }
 
     @Override
