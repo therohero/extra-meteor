@@ -17,6 +17,7 @@ import com.extrameteor.modules.SprintReset;
 import com.extrameteor.modules.ExplosionWarning;
 import com.extrameteor.modules.DurabilityGuard;
 import com.extrameteor.modules.InstantSteal;
+import com.extrameteor.modules.InvulnStretcher;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -48,6 +49,7 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new AntiDebuff());
         Modules.get().add(new FlyFollow());
         Modules.get().add(new AutoBlockExplosives());
+        Modules.get().add(new InvulnStretcher());
 
         Commands.add(new FindCommand());
 

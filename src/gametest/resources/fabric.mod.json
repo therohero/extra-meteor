@@ -8,6 +8,7 @@
       "com.extrameteor.test.AutoBlockTest",
       "com.extrameteor.test.FlyFollowTest",
       "com.extrameteor.test.AntiDebuffTest",
+      "com.extrameteor.test.InvulnStretcherTest",
       "com.extrameteor.test.CartAuraTest"
     ]
   }

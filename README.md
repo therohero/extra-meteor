@@ -12,6 +12,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric). I
 | `auto-block-explosives` | Places blocks between you and TNT carts, end crystals, respawn anchors, beds, primed TNT and swelling creepers, choosing the most blast resistant ones you carry. With `cart-aura` it also covers you from your own carts without blocking the shot. |
 | `better-attribute-swap` | Swaps to the right item (axe, mace, sword) in the same tick as your hit on a player. |
 | `sprint-reset` | Restarts sprinting after each hit for full knockback (automatic W-tap). |
+| `invuln-stretcher` | Keeps you invulnerable after going through a portal until you press its `release-key`. You cannot move or place blocks meanwhile. Ender pearls still hurt. |
 | `anti-debuff` | Ignores slowness, levitation, blindness, darkness and nausea. Drinks milk (or honey against poison) only for negative effects it cannot ignore. Milk also ends good effects. |
 
 ### Movement
@@ -60,7 +61,7 @@ Without `mods_dir`, the jar is copied into a Prism Launcher instance named "mete
 
 ## Tests
 
-`cart-aura`, `auto-block-explosives`, `fly-follow` and `anti-debuff` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
+`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff` and `invuln-stretcher` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
 
 ## See also
 
