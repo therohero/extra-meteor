@@ -45,12 +45,12 @@ public class AntiDebuff extends Module {
 
     private final Setting<Boolean> drink = sgGeneral.add(new BoolSetting.Builder()
         .name("use-milk")
-        .description("Drinks milk, or honey against poison, when you have a negative effect. Milk also ends good effects.")
+        .description("Drinks milk, or honey against poison, for negative effects that cannot be ignored. Milk also ends good effects.")
         .defaultValue(true)
         .build()
     );
 
-    // Negative effects the server still has on you, and the tick they run out at.
+    // Negative effects only the server can end, and the tick they run out at.
     private final Map<Holder<MobEffect>, Long> active = new HashMap<>();
     private long time;
     private int drinkingFrom = -1;
@@ -99,7 +99,7 @@ public class AntiDebuff extends Module {
 
     private void track() {
         for (MobEffectInstance effect : mc.player.getActiveEffects()) {
-            if (effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL) continue;
+            if (effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL || IGNORABLE.contains(effect.getEffect())) continue;
             active.put(effect.getEffect(), effect.isInfiniteDuration() ? Long.MAX_VALUE : time + effect.getDuration());
         }
         active.values().removeIf(until -> until <= time);

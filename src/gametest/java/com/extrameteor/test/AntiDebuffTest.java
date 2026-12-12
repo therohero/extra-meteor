@@ -45,12 +45,25 @@ public class AntiDebuffTest implements FabricClientGameTest {
                 && mc.player.getMainHandItem().getCount() == 5 && mc.player.getInventory().getItem(12).is(Items.BUCKET)
                 && !mc.player.isUsingItem() && !mc.options.keyUse.isDown()), "offhand, main hand and bucket");
 
+            // What the module can ignore is not worth a bucket.
+            reset();
+            server.runCommand("item replace entity @p inventory.3 with minecraft:milk_bucket");
+            toggle(true);
+            for (String effect : new String[] { "slowness", "levitation", "blindness", "darkness", "nausea" }) {
+                server.runCommand("effect give @p minecraft:" + effect + " 60 0");
+            }
+            context.waitTicks(60);
+            report("no milk for ignored effects", context.computeOnClient(mc -> mc.player.getInventory().countItem(Items.MILK_BUCKET) == 1),
+                "bucket still full");
+
             reset();
             server.runCommand("item replace entity @p inventory.3 with minecraft:honey_bottle");
             toggle(true);
+            // Slowness alongside does not rule out the honey.
+            server.runCommand("effect give @p minecraft:slowness 60 0");
             server.runCommand("effect give @p minecraft:poison 60 0");
             context.waitTicks(70);
-            report("honey against poison", serverEffects() == 0, serverEffects() + " effects left");
+            report("honey against poison", serverEffects() == 1, serverEffects() + " effects left, slowness expected");
 
             double normal = walk(false, false);
             double slowed = walk(false, true);
