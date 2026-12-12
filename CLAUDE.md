@@ -18,7 +18,7 @@ Extra Meteor is a Meteor Client addon for Minecraft 26.3 (Fabric, JDK 25).
 ./gradlew compileJava                      # compile only, installs nothing
 ```
 
-`cart-aura` and `instant-reload` have in-game tests (`ONLY_TEST=cart` or `ONLY_TEST=reload` runs one of them) in `src/gametest` that run a real client: `./gradlew runClientGameTest` (about 4 minutes), or without a window `env -u DISPLAY -u WAYLAND_DISPLAY WLR_BACKENDS=headless cage -- ./gradlew runClientGameTest --no-daemon`. `CART_TRACE=Crossbow,4.0,45` runs one case (mode, distance, angle) and logs every tick. There is no linter. A successful build only shows that the code compiles; run the tests or check in game, and add a test for behaviour that depends on the server.
+`cart-aura` has in-game tests in `src/gametest` that run a real client: `./gradlew runClientGameTest` (about 4 minutes), or without a window `env -u DISPLAY -u WAYLAND_DISPLAY WLR_BACKENDS=headless cage -- ./gradlew runClientGameTest --no-daemon`. `CART_TRACE=Crossbow,4.0,45` runs one case (mode, distance, angle) and logs every tick. There is no linter. A successful build only shows that the code compiles; run the tests or check in game, and add a test for behaviour that depends on the server.
 
 **Building has a side effect:** `installMod` (in `build.gradle.kts`) runs after `jar`, deletes older `extra-meteor-*.jar` files from the Prism Launcher instance "meteor client und normale mods" and copies the new one in. Replacing the jar while that game is running can crash it. While the game runs, build with `-Pmods_dir=/nonexistent`, which skips the install.
 
@@ -35,7 +35,6 @@ Extra Meteor is a Meteor Client addon for Minecraft 26.3 (Fabric, JDK 25).
 
 - The 26.3 server kicks ("invalid move player packet") on a second position packet between two `ServerboundClientTickEndPacket`s. `fixes/DoublePositionFix` sends a tick end in between for every module, so do not add a second workaround.
 
-- The server only ends an item use when told to (release, slot change or hand swap), and counts crossbow charge per server tick. No way to skip the first 25 ticks exists; `instant-reload` keeps the use running by never sending the release.
 
 ## Looking up APIs
 

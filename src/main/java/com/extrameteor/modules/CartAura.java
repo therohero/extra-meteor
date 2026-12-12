@@ -56,9 +56,8 @@ import java.util.function.Predicate;
  * Blows up TNT minecarts at an enemy's feet. A cart only explodes when a burning arrow hits it: a Flame bow shoots
  * one directly, a crossbow arrow catches fire by flying through a fire placed just in front of the cart.
  *
- * <p>The cart is placed in the same moment as the shot, or the target would shove it out of the way. With the weapon
- * in the offhand its use is held while the main hand places blocks. The server then reloads a crossbow the tick after
- * it fires, because it keeps counting the charge.
+ * <p>The cart is placed in the same moment as the shot, or the target would shove it out of the way. A bow in the
+ * offhand stays drawn while the main hand places blocks.
  */
 public class CartAura extends Module {
     public enum Mode { Auto, Crossbow, FlameBow }
@@ -68,11 +67,8 @@ public class CartAura extends Module {
     private static final double CROSSBOW_SPEED = 3.15;
     private static final double PLACE_RANGE = 4.5;
     private static final double MIN_HEALTH = 10;
-    private static final double HOLD_CHARGE_RANGE = 16;
     private static final int DRAW_TICKS = 8;
     private static final int COOLDOWN = 4;
-    // How long the charge stays held after the last enemy left, so the next one does not wait for a reload.
-    private static final int HOLD_CHARGE_TICKS = 100;
     // The server aims a crossbow by the head, which follows a rotation one server tick later.
     private static final int AIM_TICKS = 2;
     private static final int STEP_TIMEOUT = 40;
@@ -123,7 +119,6 @@ public class CartAura extends Module {
     private int originSlot = -1;
     private int stepTicks;
     private int wait;
-    private int enemyTicks;
     // Set while this module keeps the use key down.
     private boolean holdingUse;
     private boolean releasing;
@@ -139,7 +134,6 @@ public class CartAura extends Module {
     @Override
     public void onActivate() {
         wait = 0;
-        enemyTicks = 0;
         weaponFrom = -1;
     }
 
@@ -250,9 +244,9 @@ public class CartAura extends Module {
         return isWeapon(mc.player.getOffhandItem());
     }
 
-    /** Moves the weapon to a free offhand, where switching hotbar slots does not interrupt it. */
+    /** Moves a bow to a free offhand, so it stays drawn while the main hand places the cart. */
     private void equipOffhand() {
-        if (step != Step.Idle || !mc.player.getOffhandItem().isEmpty()) return;
+        if (crossbow || step != Step.Idle || !mc.player.getOffhandItem().isEmpty()) return;
         if (mc.player.containerMenu != mc.player.inventoryMenu || !has(stack -> stack.is(Items.TNT_MINECART))) return;
 
         FindItemResult weapon = InvUtils.find(this::isWeapon, 0, 35);
@@ -269,32 +263,21 @@ public class CartAura extends Module {
 
     /** Loads or draws ahead of time, so the shot is ready when a target gets there. */
     private void holdCharge() {
-        boolean offhand = weaponInOffhand();
-        boolean charged = crossbow && has(this::isChargedCrossbow);
         boolean using = mc.player.isUsingItem();
-
         if (using && !holdingUse) return;
 
         if (crossbow) {
-            if (offhand) {
-                // Kept held near enemies: every later shot then reloads at once.
-                if (findTarget(HOLD_CHARGE_RANGE) != null) enemyTicks = HOLD_CHARGE_TICKS;
-                else if (enemyTicks > 0) enemyTicks--;
-
-                if (using && charged && enemyTicks == 0) letGo();
-                else if (!using && !charged && hasArrows()) startUsing(InteractionHand.OFF_HAND);
-            } else if (step == Step.Idle) {
-                if (charged) {
-                    letGo();
-                    finish();
-                } else if (!using && hasArrows()) {
-                    FindItemResult item = InvUtils.findInHotbar(this::isUsableCrossbow);
-                    if (!item.found()) return;
-                    originSlot = originSlot < 0 ? mc.player.getInventory().getSelectedSlot() : originSlot;
-                    startUsing(select(item));
-                }
+            if (step != Step.Idle) return;
+            if (has(this::isChargedCrossbow)) {
+                letGo();
+                finish();
+            } else if (!using && hasArrows()) {
+                FindItemResult item = InvUtils.findInHotbar(this::isUsableCrossbow);
+                if (!item.found()) return;
+                originSlot = originSlot < 0 ? mc.player.getInventory().getSelectedSlot() : originSlot;
+                startUsing(select(item));
             }
-        } else if (offhand) {
+        } else if (weaponInOffhand()) {
             boolean wanted = has(stack -> stack.is(Items.TNT_MINECART)) && findTarget(targetRange.get()) != null;
             if (!using && wanted) startUsing(InteractionHand.OFF_HAND);
             else if (using && !wanted && !releasing) letGo();

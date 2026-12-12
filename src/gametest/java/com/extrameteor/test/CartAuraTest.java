@@ -33,7 +33,6 @@ public class CartAuraTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         this.context = context;
-        if ("reload".equals(System.getenv("ONLY_TEST"))) return;
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             server = world.getServer();
@@ -49,8 +48,6 @@ public class CartAuraTest implements FabricClientGameTest {
                 strike(CartAura.Mode.valueOf(parts[0]), Double.parseDouble(parts[1]), angle, angle + 135, false);
                 return;
             }
-
-            checkLoadingCannotBeSkipped();
 
             // Every direction, several distances, while looking somewhere else entirely.
             for (CartAura.Mode mode : new CartAura.Mode[] { CartAura.Mode.Crossbow, CartAura.Mode.FlameBow }) {
@@ -73,12 +70,6 @@ public class CartAuraTest implements FabricClientGameTest {
             noStrayShots(CartAura.Mode.FlameBow);
             interruptions();
 
-            // Both modules at once must not get in each other's way.
-            context.runOnClient(mc -> Modules.get().get(com.extrameteor.modules.InstantReload.class).toggle());
-            rapidFire(CartAura.Mode.Crossbow);
-            rapidFire(CartAura.Mode.FlameBow);
-            noStrayShots(CartAura.Mode.Crossbow);
-            context.runOnClient(mc -> Modules.get().get(com.extrameteor.modules.InstantReload.class).toggle());
         }
 
         if (!failures.isEmpty()) throw new AssertionError(failures.size() + " cases failed:\n" + String.join("\n", failures));
@@ -130,7 +121,7 @@ public class CartAuraTest implements FabricClientGameTest {
         return ticks;
     }
 
-    /** Left on, every kill after the first should be instant: no 25 tick reload between shots. */
+    /** Left on, it keeps killing one enemy after another. */
     private void rapidFire(CartAura.Mode mode) {
         reset(0);
         give(mode);
@@ -149,17 +140,15 @@ public class CartAuraTest implements FabricClientGameTest {
             server.runCommand("kill @e[type=!minecraft:player]");
             server.runCommand("fill -9 99 -9 9 99 9 minecraft:obsidian");
             server.runCommand("fill -9 100 -9 9 104 9 minecraft:air");
-            // The first shot was loaded the normal way and needs one more full charge. After that the charge is held,
-            // so a pause far shorter than the 25 ticks a reload takes must be enough.
-            context.waitTicks(i == 0 ? 30 : 4);
+            context.waitTicks(4);
         }
         int cartsInHotbar = context.computeOnClient(mc -> mc.player.getInventory().countItem(Items.TNT_MINECART));
         disable();
         context.waitTicks(3);
 
         LOG.info("rapid {}: ticks per kill {}, {} carts left", mode, times, cartsInHotbar);
-        // A bow has to be drawn again after every shot.
-        int allowed = mode == CartAura.Mode.Crossbow ? 12 : 17;
+        // A crossbow needs its 25 tick reload after every shot, a bow only has to be drawn again.
+        int allowed = mode == CartAura.Mode.Crossbow ? 35 : 17;
         for (int i = 1; i < times.size(); i++) {
             if (times.get(i) > allowed) failures.add("rapid " + mode + ": kill " + (i + 1) + " took " + times.get(i) + " ticks");
         }
@@ -247,34 +236,6 @@ public class CartAuraTest implements FabricClientGameTest {
 
     private int arrows() {
         return context.computeOnClient(mc -> mc.player.getInventory().countItem(Items.ARROW));
-    }
-
-    /** Vanilla counts the charge on the server. Neither spamming use nor creative mode may shorten it. */
-    private void checkLoadingCannotBeSkipped() {
-        for (String gameMode : new String[] { "survival", "creative" }) {
-            reset(0);
-            server.runCommand("gamemode " + gameMode + " @p");
-            give(CartAura.Mode.Crossbow);
-            context.waitTicks(5);
-
-            for (int tick = 0; tick < 20; tick++) {
-                context.runOnClient(mc -> {
-                    mc.options.keyUse.setDown(true);
-                    for (int i = 0; i < 20; i++) mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
-                });
-                context.waitTick();
-            }
-            context.runOnClient(mc -> {
-                mc.options.keyUse.setDown(false);
-                mc.gameMode.releaseUsingItem(mc.player);
-            });
-            context.waitTicks(5);
-
-            boolean charged = context.computeOnClient(mc -> isCharged(mc.player.getInventory().getItem(0)));
-            if (charged) failures.add(gameMode + ": the crossbow loaded in under 25 ticks");
-            else LOG.info("{}: spamming use for 20 ticks does not load the crossbow", gameMode);
-        }
-        server.runCommand("gamemode survival @p");
     }
 
     private void reset(int yaw) {
