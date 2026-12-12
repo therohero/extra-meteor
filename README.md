@@ -7,6 +7,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | Module | What it does |
 | --- | --- |
 | `instant-steal` | Takes everything from a container the moment it opens. |
+| `better-attribute-swap` | Swaps to the right item (axe, mace, sword) in the same tick as your hit on a player. |
 
 ## Build
 
@@ -16,4 +17,5 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-Copy `build/libs/extra-meteor-0.1.0.jar` into your `mods` folder next to Meteor Client.
+Each build copies the jar into the Prism Launcher instance "meteor client und normale mods".
+Use `-Pmods_dir=/path/to/mods` to install it somewhere else.

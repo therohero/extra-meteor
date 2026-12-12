@@ -90,3 +90,31 @@ tasks {
         )
     }
 }
+
+// Copies every new build into a Prism Launcher instance. Override the folder with -Pmods_dir=/path/to/mods
+val modsDir = file(
+    providers.gradleProperty("mods_dir").orNull
+        ?: "${System.getProperty("user.home")}/.local/share/PrismLauncher/instances/meteor client und normale mods/minecraft/mods"
+)
+
+val installMod = tasks.register<Copy>("installMod") {
+    val target = modsDir
+    val prefix = archivesBaseName
+
+    from(tasks.jar)
+    into(target)
+
+    // The mods folder holds other people's jars too, so Gradle must not track it as this task's output.
+    doNotTrackState("Writes into a shared mods folder")
+    onlyIf("the mods folder exists") { target.isDirectory }
+
+    // Remove older versions of this addon, so the game never sees it twice.
+    val oldJar = Regex("""${Regex.escape(prefix)}-\d[\w.+-]*\.jar""")
+    doFirst {
+        target.listFiles()?.filter { oldJar.matches(it.name) }?.forEach { it.delete() }
+    }
+}
+
+tasks.jar {
+    finalizedBy(installMod)
+}

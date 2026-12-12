@@ -1,5 +1,6 @@
 package com.extrameteor;
 
+import com.extrameteor.modules.BetterAttributeSwap;
 import com.extrameteor.modules.InstantSteal;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -16,6 +17,7 @@ public class ExtraMeteor extends MeteorAddon {
         LOG.info("Initializing Extra Meteor");
 
         Modules.get().add(new InstantSteal());
+        Modules.get().add(new BetterAttributeSwap());
     }
 
     @Override
