@@ -6,7 +6,6 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
-import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.friends.Friends;
@@ -56,18 +55,20 @@ import java.util.function.Predicate;
  * Blows up TNT minecarts at an enemy's feet. A cart only explodes when a burning arrow hits it: a Flame bow shoots
  * one directly, a crossbow arrow catches fire by flying through a fire placed just in front of the cart.
  *
- * <p>The cart is placed in the same moment as the shot, or the target would shove it out of the way. A bow in the
- * offhand stays drawn while the main hand places blocks.
+ * <p>The cart is placed in the same moment as the shot, or the target would shove it out of the way. Rails, fire and
+ * cart are borrowed into the offhand for that one click, so the held weapon stays drawn and no slot changes.
  */
 public class CartAura extends Module {
-    public enum Mode { Auto, Crossbow, FlameBow }
+    private enum Weapon { Crossbow, FlameBow }
 
-    private enum Step { Idle, Aim, Draw }
+    private enum Step { Idle, Aim }
 
     private static final double CROSSBOW_SPEED = 3.15;
     private static final double PLACE_RANGE = 4.5;
     private static final double MIN_HEALTH = 10;
     private static final int DRAW_TICKS = 8;
+    // Time to swing or eat before the weapon is picked up again.
+    private static final int INTERRUPT_TICKS = 10;
     private static final int COOLDOWN = 4;
     // The server aims a crossbow by the head, which follows a rotation one server tick later.
     private static final int AIM_TICKS = 2;
@@ -78,13 +79,6 @@ public class CartAura extends Module {
     private static final Color LINE = new Color(255, 120, 0, 255);
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
-
-    private final Setting<Mode> mode = sgGeneral.add(new EnumSetting.Builder<Mode>()
-        .name("mode")
-        .description("How the arrow is set on fire. Auto prefers the crossbow.")
-        .defaultValue(Mode.Auto)
-        .build()
-    );
 
     private final Setting<Boolean> onlyPlayers = sgGeneral.add(new BoolSetting.Builder()
         .name("only-players")
@@ -115,15 +109,15 @@ public class CartAura extends Module {
     private LivingEntity target;
     private BlockPos railPos;
     private BlockPos firePos;
-    private boolean crossbow;
+    private Weapon weapon;
+    // Why nothing is happening, shown next to the module name.
+    private String problem;
     private int originSlot = -1;
     private int stepTicks;
     private int wait;
     // Set while this module keeps the use key down.
     private boolean holdingUse;
     private boolean releasing;
-    // The hotbar or inventory slot the offhand weapon was taken from.
-    private int weaponFrom = -1;
     // Hotbar slots that held a cart, as bits. They get the next one.
     private int cartSlots;
 
@@ -134,27 +128,19 @@ public class CartAura extends Module {
     @Override
     public void onActivate() {
         wait = 0;
-        weaponFrom = -1;
+        originSlot = -1;
+        problem = null;
     }
 
     @Override
     public void onDeactivate() {
-        finish();
         cartSlots = 0;
-
-        if (mc.player == null) return;
-        letGo();
-        // Put the weapon back where it came from, unless things have moved since.
-        ItemStack offhand = mc.player.getOffhandItem();
-        if (weaponFrom >= 0 && mc.player.containerMenu == mc.player.inventoryMenu && mc.player.getInventory().getItem(weaponFrom).isEmpty()
-            && (offhand.is(Items.CROSSBOW) || offhand.is(Items.BOW))) {
-            swapWithOffhand(weaponFrom);
-        }
-        weaponFrom = -1;
+        if (mc.player != null) stop();
     }
 
     @Override
     public String getInfoString() {
+        if (problem != null) return problem;
         return target != null ? target.getName().getString() : null;
     }
 
@@ -164,12 +150,12 @@ public class CartAura extends Module {
         refill();
 
         if (mc.player.isSpectator() || PlayerUtils.getTotalHealth() < MIN_HEALTH) {
-            finish();
-            letGo();
+            problem = "low health";
+            stop();
             return;
         }
 
-        // Opening a screen lifts the use key, which would throw away the charge.
+        // Opening a screen lifts the use key, which would throw away the draw.
         if (holdingUse) {
             if (mc.player.isUsingItem()) mc.options.keyUse.setDown(true);
             else holdingUse = false;
@@ -181,20 +167,10 @@ public class CartAura extends Module {
 
         // You cannot attack or eat while an item is in use, so make way.
         if (mc.options.keyAttack.isDown() || mc.player.getMainHandItem().has(DataComponents.CONSUMABLE)) {
-            finish();
-            letGo();
+            stop();
+            wait = INTERRUPT_TICKS;
             return;
         }
-
-        crossbow = useCrossbow();
-        if (!crossbow && !useBow()) {
-            finish();
-            letGo();
-            return;
-        }
-
-        equipOffhand();
-        holdCharge();
 
         if (wait > 0) {
             wait--;
@@ -202,17 +178,16 @@ public class CartAura extends Module {
         }
 
         if (step == Step.Idle) {
-            start();
+            prepare();
             return;
         }
 
         if (++stepTicks > STEP_TIMEOUT || !stillValid()) {
-            finish();
+            stop();
             return;
         }
 
-        if (step == Step.Aim) aimAndFire();
-        else draw();
+        aimAndFire();
     }
 
     // Catches carts you placed by hand during this tick.
@@ -228,82 +203,86 @@ public class CartAura extends Module {
         if (firePos != null) event.renderer.box(firePos, SIDE, LINE, ShapeMode.Lines, 0);
     }
 
-    private boolean useCrossbow() {
-        return mode.get() != Mode.FlameBow && has(stack -> stack.is(Items.FLINT_AND_STEEL)) && has(this::isUsableCrossbow);
+    /** The weapon in your hand wins, then a crossbow, then a Flame bow. */
+    private Weapon chooseWeapon() {
+        boolean arrows = hasArrows();
+        boolean flint = InvUtils.find(Items.FLINT_AND_STEEL).found();
+        boolean crossbow = has(this::isUsableCrossbow) && flint && (arrows || has(this::isChargedCrossbow));
+        boolean bow = has(this::isFlameBow) && arrows;
+
+        // While the weapon is picked up, what you held before still counts.
+        ItemStack held = originSlot >= 0 ? mc.player.getInventory().getItem(originSlot) : mc.player.getMainHandItem();
+        if (bow && isFlameBow(held)) return Weapon.FlameBow;
+        if (crossbow) return Weapon.Crossbow;
+        if (bow) return Weapon.FlameBow;
+
+        if (has(this::isUsableCrossbow) && !flint) missing("no flint and steel");
+        else if (has(this::isUsableCrossbow) || has(this::isFlameBow)) missing("no arrows");
+        else if (held.is(Items.BOW)) missing("your bow needs Flame");
+        else missing("no Flame bow or crossbow in the hotbar");
+        return null;
     }
 
-    private boolean useBow() {
-        return mode.get() != Mode.Crossbow && has(this::isFlameBow) && hasArrows();
+    private void missing(String what) {
+        // Said once in chat, then only kept next to the module name.
+        if (!what.equals(problem)) warning("%s", what);
+        problem = what;
     }
 
-    private boolean isWeapon(ItemStack stack) {
-        return crossbow ? isUsableCrossbow(stack) : isFlameBow(stack);
-    }
+    /** Loads or draws, and starts a shot once the weapon is ready and there is a spot. */
+    private void prepare() {
+        if (mc.player.isUsingItem() && !holdingUse) return;
 
-    private boolean weaponInOffhand() {
-        return isWeapon(mc.player.getOffhandItem());
-    }
-
-    /** Moves a bow to a free offhand, so it stays drawn while the main hand places the cart. */
-    private void equipOffhand() {
-        if (crossbow || step != Step.Idle || !mc.player.getOffhandItem().isEmpty()) return;
-        if (mc.player.containerMenu != mc.player.inventoryMenu || !has(stack -> stack.is(Items.TNT_MINECART))) return;
-
-        FindItemResult weapon = InvUtils.find(this::isWeapon, 0, 35);
-        if (!weapon.found()) return;
-
-        swapWithOffhand(weapon.slot());
-        weaponFrom = weapon.slot();
-    }
-
-    private void swapWithOffhand(int slot) {
-        int menuSlot = slot < 9 ? 36 + slot : slot;
-        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, menuSlot, OFFHAND_BUTTON, ContainerInput.SWAP, mc.player);
-    }
-
-    /** Loads or draws ahead of time, so the shot is ready when a target gets there. */
-    private void holdCharge() {
-        boolean using = mc.player.isUsingItem();
-        if (using && !holdingUse) return;
-
-        if (crossbow) {
-            if (step != Step.Idle) return;
-            if (has(this::isChargedCrossbow)) {
-                letGo();
-                finish();
-            } else if (!using && hasArrows()) {
-                FindItemResult item = InvUtils.findInHotbar(this::isUsableCrossbow);
-                if (!item.found()) return;
-                originSlot = originSlot < 0 ? mc.player.getInventory().getSelectedSlot() : originSlot;
-                startUsing(select(item));
-            }
-        } else if (weaponInOffhand()) {
-            boolean wanted = has(stack -> stack.is(Items.TNT_MINECART)) && findTarget(targetRange.get()) != null;
-            if (!using && wanted) startUsing(InteractionHand.OFF_HAND);
-            else if (using && !wanted && !releasing) letGo();
-        }
-    }
-
-    /** Picks a target and a spot, places rail and fire and starts turning. */
-    private void start() {
-        if (!has(stack -> stack.is(Items.TNT_MINECART))) return;
-
-        target = findTarget(targetRange.get());
-        if (target == null) return;
-
-        if (crossbow) {
-            if (!has(this::isChargedCrossbow)) return;
-        } else if (weaponInOffhand() && !(mc.player.isUsingItem() && mc.player.getTicksUsingItem() >= DRAW_TICKS)) {
+        if (!InvUtils.find(Items.TNT_MINECART).found()) {
+            missing("no TNT minecarts");
+            stop();
             return;
         }
 
-        if (!choosePosition()) return;
+        weapon = chooseWeapon();
+        if (weapon == null) {
+            stop();
+            return;
+        }
 
-        if (originSlot < 0) originSlot = mc.player.getInventory().getSelectedSlot();
+        target = findTarget(targetRange.get());
+
+        // A crossbow is loaded ahead of time, so the shot is instant.
+        if (weapon == Weapon.Crossbow && !has(this::isChargedCrossbow)) {
+            use(this::isUsableCrossbow);
+            return;
+        }
+
+        if (holdingUse && weapon == Weapon.Crossbow) letGo();
+
+        boolean spot = target != null && choosePosition();
+        if (!spot) {
+            problem = target != null && problem == null ? "no spot by the target" : null;
+            stop();
+            return;
+        }
+        problem = null;
+
+        // A bow is drawn once there is something to shoot.
+        if (weapon == Weapon.FlameBow) {
+            use(this::isFlameBow);
+            if (mc.player.getTicksUsingItem() < DRAW_TICKS) return;
+        } else {
+            FindItemResult item = InvUtils.findInHotbar(this::isChargedCrossbow);
+            select(item);
+        }
+
         step = Step.Aim;
         stepTicks = 0;
         look(aim(speed()));
         placeGround();
+    }
+
+    private void use(Predicate<ItemStack> wanted) {
+        if (mc.player.isUsingItem()) return;
+
+        FindItemResult item = InvUtils.findInHotbar(wanted);
+        if (item.found()) startUsing(select(item));
     }
 
     private void aimAndFire() {
@@ -311,22 +290,16 @@ public class CartAura extends Module {
         look(aim);
         placeGround();
         if (step != Step.Aim || stepTicks < AIM_TICKS) return;
-        if (!BaseRailBlock.isRail(mc.level.getBlockState(railPos)) || crossbow && !hasFire()) return;
+        if (!BaseRailBlock.isRail(mc.level.getBlockState(railPos))) return;
 
-        if (crossbow) {
-            shootCrossbow(aim);
-        } else if (weaponInOffhand()) {
-            releaseBow(aim);
-        } else {
-            placeCart();
-            if (step == Step.Aim) step = Step.Draw;
-        }
+        if (weapon == Weapon.FlameBow) releaseBow(aim);
+        else if (hasFire()) shootCrossbow(aim);
     }
 
     private void shootCrossbow(Vec3 aim) {
         FindItemResult item = InvUtils.findInHotbar(this::isChargedCrossbow);
         if (!item.found()) {
-            finish();
+            stop();
             return;
         }
 
@@ -348,25 +321,6 @@ public class CartAura extends Module {
         wait = COOLDOWN;
     }
 
-    /** A bow in the main hand can only be drawn once the cart is down, as switching slots would cancel it. */
-    private void draw() {
-        if (releasing) return;
-
-        FindItemResult item = InvUtils.findInHotbar(this::isFlameBow);
-        if (!item.found() || cart() == null && stepTicks > RETRY_TICKS) {
-            finish();
-            return;
-        }
-        if (cart() == null) return;
-
-        InteractionHand hand = select(item);
-        Vec3 aim = aim(BowItem.getPowerForTime(DRAW_TICKS) * 3);
-        look(aim);
-
-        if (!mc.player.isUsingItem()) startUsing(hand);
-        else if (mc.player.getTicksUsingItem() >= DRAW_TICKS) releaseBow(aim);
-    }
-
     private void releaseBow(Vec3 aim) {
         if (releasing) return;
         releasing = true;
@@ -374,7 +328,7 @@ public class CartAura extends Module {
         // The release packet has no rotation, so it goes out right after one that does.
         Rotations.rotate(yawTo(aim), pitchTo(aim), 100, () -> {
             if (!releasing) return;
-            if (weaponInOffhand()) placeCart();
+            placeCart();
             if (step == Step.Idle) return;
 
             letGo();
@@ -426,6 +380,11 @@ public class CartAura extends Module {
     }
 
     private boolean choosePosition() {
+        if (!hasRails() && !BaseRailBlock.isRail(mc.level.getBlockState(target.blockPosition()))) {
+            missing("no rails");
+            return false;
+        }
+
         BlockPos feet = target.blockPosition();
         BlockPos[] candidates = { feet, feet.north(), feet.south(), feet.east(), feet.west() };
 
@@ -434,12 +393,13 @@ public class CartAura extends Module {
             boolean rail = BaseRailBlock.isRail(state);
 
             if (!rail && !(state.canBeReplaced() && state.getFluidState().isEmpty())) continue;
-            if (!rail && (!has(stack -> stack.is(ItemTags.RAILS)) || !hasSupport(pos))) continue;
+            if (!rail && (!hasRails() || !hasSupport(pos))) continue;
             if (!inReach(pos) || tooClose(pos) || !canSee(aimPoint(pos))) continue;
             if (targetInTheWay(pos)) continue;
 
-            BlockPos fire = crossbow ? findFirePos(pos) : null;
-            if (crossbow && fire == null) continue;
+            boolean needsFire = weapon == Weapon.Crossbow;
+            BlockPos fire = needsFire ? findFirePos(pos) : null;
+            if (needsFire && fire == null) continue;
 
             railPos = pos.immutable();
             firePos = fire;
@@ -502,11 +462,11 @@ public class CartAura extends Module {
         if (stepTicks % RETRY_TICKS != 0) return;
 
         if (!BaseRailBlock.isRail(mc.level.getBlockState(railPos))) {
-            useOn(InvUtils.findInHotbar(stack -> stack.is(ItemTags.RAILS)), topOf(railPos.below()));
+            useOn(stack -> stack.is(ItemTags.RAILS), topOf(railPos.below()));
             if (step == Step.Idle) return;
         }
         if (firePos != null && !hasFire()) {
-            useOn(InvUtils.findInHotbar(Items.FLINT_AND_STEEL), topOf(firePos.below()));
+            useOn(stack -> stack.is(Items.FLINT_AND_STEEL), topOf(firePos.below()));
         }
     }
 
@@ -515,7 +475,7 @@ public class CartAura extends Module {
         if (cart() != null) return;
 
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(railPos), Direction.UP, railPos, false);
-        useOn(InvUtils.findInHotbar(Items.TNT_MINECART), hit);
+        useOn(stack -> stack.is(Items.TNT_MINECART), hit);
         refill();
     }
 
@@ -530,20 +490,39 @@ public class CartAura extends Module {
         return closest;
     }
 
-    private void useOn(FindItemResult item, BlockHitResult hit) {
-        if (!item.found()) {
-            finish();
+    /** Clicks a block with an item from anywhere in the inventory, without changing slots. */
+    private void useOn(Predicate<ItemStack> wanted, BlockHitResult hit) {
+        if (wanted.test(mc.player.getOffhandItem())) {
+            BlockUtils.interact(hit, InteractionHand.OFF_HAND, true);
             return;
         }
 
-        InteractionHand hand = select(item);
-        BlockUtils.interact(hit, hand, true);
+        FindItemResult item = InvUtils.find(wanted, 0, 35);
+        if (!item.found() || mc.player.containerMenu != mc.player.inventoryMenu) {
+            stop();
+            return;
+        }
+
+        // Swapped in and back within one tick, so whatever was in the offhand never really leaves it.
+        swapWithOffhand(item.slot());
+        BlockUtils.interact(hit, InteractionHand.OFF_HAND, true);
+        swapWithOffhand(item.slot());
+    }
+
+    private void swapWithOffhand(int slot) {
+        int menuSlot = slot < 9 ? 36 + slot : slot;
+        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, menuSlot, OFFHAND_BUTTON, ContainerInput.SWAP, mc.player);
     }
 
     /** Holds the item, keeping the slot selected, and returns the hand it is in. */
     private InteractionHand select(FindItemResult item) {
         if (item.isOffhand()) return InteractionHand.OFF_HAND;
-        if (mc.player.getInventory().getSelectedSlot() != item.slot()) InvUtils.swap(item.slot(), false);
+
+        int selected = mc.player.getInventory().getSelectedSlot();
+        if (selected != item.slot()) {
+            if (originSlot < 0) originSlot = selected;
+            InvUtils.swap(item.slot(), false);
+        }
         return InteractionHand.MAIN_HAND;
     }
 
@@ -576,23 +555,24 @@ public class CartAura extends Module {
             ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
     }
 
-    /** Ends the current attempt. A charge held in the offhand stays. */
+    /** Ends the current attempt. A load or draw in progress carries on, and keeps its slot. */
     private void finish() {
-        if (mc.player != null) {
-            boolean mainHandUse = holdingUse && mc.player.isUsingItem() && mc.player.getUsedItemHand() == InteractionHand.MAIN_HAND;
-            if (mainHandUse && step != Step.Idle) letGo();
-
-            if (originSlot >= 0 && !(holdingUse && mainHandUse)) {
-                InvUtils.swap(originSlot, false);
-                originSlot = -1;
-            }
-        }
-
         step = Step.Idle;
         target = null;
         railPos = null;
         firePos = null;
         releasing = false;
+
+        if (mc.player != null && !holdingUse && originSlot >= 0) {
+            InvUtils.swap(originSlot, false);
+            originSlot = -1;
+        }
+    }
+
+    /** Gives everything up and goes back to what you were holding. */
+    private void stop() {
+        letGo();
+        finish();
     }
 
     private boolean hasFire() {
@@ -600,9 +580,9 @@ public class CartAura extends Module {
     }
 
     private double speed() {
-        if (crossbow) return CROSSBOW_SPEED;
+        if (weapon == Weapon.Crossbow) return CROSSBOW_SPEED;
 
-        int drawn = weaponInOffhand() ? Math.max(mc.player.getTicksUsingItem(), DRAW_TICKS) : DRAW_TICKS;
+        int drawn = Math.max(mc.player.getTicksUsingItem(), DRAW_TICKS);
         return BowItem.getPowerForTime(drawn) * 3;
     }
 
@@ -694,8 +674,13 @@ public class CartAura extends Module {
         return InvUtils.findInHotbar(wanted).found();
     }
 
+    private boolean hasRails() {
+        return InvUtils.find(stack -> stack.is(ItemTags.RAILS)).found();
+    }
+
+    /** Creative mode shoots without any. */
     private boolean hasArrows() {
-        return InvUtils.find(stack -> stack.is(ItemTags.ARROWS)).found();
+        return mc.player.hasInfiniteMaterials() || InvUtils.find(stack -> stack.is(ItemTags.ARROWS)).found();
     }
 
     private boolean isFlameBow(ItemStack stack) {

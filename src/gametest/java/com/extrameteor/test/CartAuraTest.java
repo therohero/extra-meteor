@@ -22,6 +22,8 @@ import java.util.Locale;
 /** Runs cart-aura in a real singleplayer world and checks that villagers actually get blown up. */
 @SuppressWarnings("UnstableApiUsage")
 public class CartAuraTest implements FabricClientGameTest {
+    private enum Weapon { Crossbow, FlameBow }
+
     private static final Logger LOG = LoggerFactory.getLogger("cart-test");
     private static final int GIVE_UP = 100;
 
@@ -45,12 +47,12 @@ public class CartAuraTest implements FabricClientGameTest {
                 String[] parts = trace.split(",");
                 tracing = true;
                 int angle = Integer.parseInt(parts[2]);
-                strike(CartAura.Mode.valueOf(parts[0]), Double.parseDouble(parts[1]), angle, angle + 135, false);
+                strike(Weapon.valueOf(parts[0]), Double.parseDouble(parts[1]), angle, angle + 135, false);
                 return;
             }
 
             // Every direction, several distances, while looking somewhere else entirely.
-            for (CartAura.Mode mode : new CartAura.Mode[] { CartAura.Mode.Crossbow, CartAura.Mode.FlameBow }) {
+            for (Weapon mode : new Weapon[] { Weapon.Crossbow, Weapon.FlameBow }) {
                 for (double distance : new double[] { 3.2, 4.0, 4.8 }) {
                     for (int angle = 0; angle < 360; angle += 45) {
                         strike(mode, distance, angle, angle + 135, false);
@@ -60,15 +62,21 @@ public class CartAuraTest implements FabricClientGameTest {
 
             // With a totem in the offhand the weapon stays in the main hand.
             for (int angle = 0; angle < 360; angle += 90) {
-                strike(CartAura.Mode.Crossbow, 4.0, angle, angle + 135, true);
-                strike(CartAura.Mode.FlameBow, 4.8, angle, angle + 135, true);
+                strike(Weapon.Crossbow, 4.0, angle, angle + 135, true);
+                strike(Weapon.FlameBow, 4.8, angle, angle + 135, true);
             }
 
-            rapidFire(CartAura.Mode.Crossbow);
-            rapidFire(CartAura.Mode.FlameBow);
-            noStrayShots(CartAura.Mode.Crossbow);
-            noStrayShots(CartAura.Mode.FlameBow);
+            rapidFire(Weapon.Crossbow);
+            rapidFire(Weapon.FlameBow);
+            noStrayShots(Weapon.Crossbow);
+            noStrayShots(Weapon.FlameBow);
             interruptions();
+
+            creativeWithoutArrows();
+            heldWeaponWins();
+            itemsFromTheInventory();
+            walkingTargets();
+            saysWhatIsMissing();
 
         }
 
@@ -76,7 +84,7 @@ public class CartAuraTest implements FabricClientGameTest {
         LOG.info("All cart-aura cases passed");
     }
 
-    private void strike(CartAura.Mode mode, double distance, int angle, int yaw, boolean totem) {
+    private void strike(Weapon mode, double distance, int angle, int yaw, boolean totem) {
         String name = String.format(Locale.ROOT, "%s distance=%.1f angle=%d%s", mode, distance, angle, totem ? " totem" : "");
 
         reset(yaw);
@@ -85,9 +93,9 @@ public class CartAuraTest implements FabricClientGameTest {
         context.waitTicks(5);
         enable(mode);
         // The crossbow is loaded ahead of time, before anyone shows up.
-        context.waitTicks(mode == CartAura.Mode.Crossbow ? 35 : 2);
-        if (mode == CartAura.Mode.Crossbow && !context.computeOnClient(mc ->
-            isCharged(mc.player.getInventory().getItem(0)) || isCharged(mc.player.getOffhandItem()))) {
+        context.waitTicks(mode == Weapon.Crossbow ? 35 : 2);
+        if (mode == Weapon.Crossbow && !context.computeOnClient(mc ->
+            isCharged(mc.player.getInventory().getItem(0)))) {
             failures.add(name + ": the crossbow was not loaded in advance");
         }
 
@@ -96,7 +104,7 @@ public class CartAuraTest implements FabricClientGameTest {
         disable();
         context.waitTicks(3);
 
-        int allowed = mode == CartAura.Mode.Crossbow ? 10 : totem ? 30 : 18;
+        int allowed = mode == Weapon.Crossbow ? 10 : 18;
         if (ticks >= GIVE_UP) failures.add(name + ": villager survived");
         else {
             LOG.info("{}: blown up after {} ticks, {} arrows used", name, ticks, arrows);
@@ -122,7 +130,7 @@ public class CartAuraTest implements FabricClientGameTest {
     }
 
     /** Left on, it keeps killing one enemy after another. */
-    private void rapidFire(CartAura.Mode mode) {
+    private void rapidFire(Weapon mode) {
         reset(0);
         give(mode);
         for (int slot = 2; slot < 9; slot++) server.runCommand("item replace entity @p inventory." + slot + " with minecraft:tnt_minecart");
@@ -148,14 +156,14 @@ public class CartAuraTest implements FabricClientGameTest {
 
         LOG.info("rapid {}: ticks per kill {}, {} carts left", mode, times, cartsInHotbar);
         // A crossbow needs its 25 tick reload after every shot, a bow only has to be drawn again.
-        int allowed = mode == CartAura.Mode.Crossbow ? 35 : 17;
+        int allowed = mode == Weapon.Crossbow ? 35 : 17;
         for (int i = 1; i < times.size(); i++) {
             if (times.get(i) > allowed) failures.add("rapid " + mode + ": kill " + (i + 1) + " took " + times.get(i) + " ticks");
         }
     }
 
-    /** A target that comes and goes, and turning the module off, must not loose an arrow. */
-    private void noStrayShots(CartAura.Mode mode) {
+    /** An unreachable target, a lack of carts, or turning the module off mid draw must not loose an arrow. */
+    private void noStrayShots(Weapon mode) {
         reset(0);
         give(mode);
         server.runCommand("item replace entity @p hotbar.3 with minecraft:air");
@@ -163,13 +171,22 @@ public class CartAuraTest implements FabricClientGameTest {
         context.waitTicks(5);
         // No carts: nothing may ever be shot.
         enable(mode);
+        server.runCommand("summon minecraft:villager 4.5 100 0.5 {NoAI:1b}");
         context.waitTicks(30);
+        server.runCommand("kill @e[type=!minecraft:player]");
         server.runCommand("item replace entity @p hotbar.3 with minecraft:tnt_minecart");
-        // Too far to place anything, close enough to draw.
+        // Too far to place anything.
         server.runCommand("summon minecraft:villager 7.5 100 0.5 {NoAI:1b}");
         context.waitTicks(30);
-        server.runCommand("tp @e[type=minecraft:villager] 40 100 40");
-        context.waitTicks(30);
+        expect("stray " + mode + ": no bow drawn without a spot", mc -> mode == Weapon.Crossbow || !mc.player.isUsingItem());
+        server.runCommand("kill @e[type=!minecraft:player]");
+        context.waitTicks(5);
+        if (mode == Weapon.FlameBow) {
+            // Turned off halfway through the draw.
+            server.runCommand("summon minecraft:villager 4.5 100 0.5 {NoAI:1b}");
+            context.waitTicks(4);
+            expect("stray " + mode + ": drawing when turned off", mc -> mc.player.isUsingItem());
+        }
         disable();
         context.waitTicks(10);
 
@@ -180,40 +197,150 @@ public class CartAuraTest implements FabricClientGameTest {
         checkPutBack("stray " + mode, false);
     }
 
-    /** Attacking and eating must still work while a draw is held, and a screen must not end it with a shot. */
+    /** Attacking, eating and an open screen all put the shot on hold. */
     private void interruptions() {
         reset(0);
-        give(CartAura.Mode.FlameBow);
+        give(Weapon.FlameBow);
         server.runCommand("item replace entity @p hotbar.5 with minecraft:golden_apple");
         context.waitTicks(5);
-        enable(CartAura.Mode.FlameBow);
-        // Too far to place anything, so the draw is simply held.
-        server.runCommand("summon minecraft:villager 7.5 100 0.5 {NoAI:1b}");
-        context.waitTicks(20);
-        expect("interrupt: the draw is held near a target", mc -> mc.player.isUsingItem());
 
         context.runOnClient(mc -> mc.options.keyAttack.setDown(true));
-        context.waitTicks(3);
-        expect("interrupt: attacking lets go of the draw", mc -> !mc.player.isUsingItem());
-        context.runOnClient(mc -> mc.options.keyAttack.setDown(false));
-        context.waitTicks(5);
+        enable(Weapon.FlameBow);
+        server.runCommand("summon minecraft:villager 4.5 100 0.5 {NoAI:1b}");
+        context.waitTicks(20);
+        expect("interrupt: nothing while attacking", mc -> !mc.player.isUsingItem() && mc.player.getInventory().countItem(Items.ARROW) == 64);
 
         context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(5));
-        context.waitTicks(3);
-        expect("interrupt: holding food lets go of the draw", mc -> !mc.player.isUsingItem());
-        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
-        context.waitTicks(5);
+        context.runOnClient(mc -> mc.options.keyAttack.setDown(false));
+        context.waitTicks(20);
+        expect("interrupt: nothing while holding food", mc -> !mc.player.isUsingItem() && mc.player.getInventory().countItem(Items.ARROW) == 64);
 
         context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
-        context.waitTicks(30);
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
+        context.waitTicks(20);
+        expect("interrupt: nothing while the inventory is open", mc -> mc.player.getInventory().countItem(Items.ARROW) == 64);
         context.setScreen(() -> null);
-        context.waitTicks(10);
-        expect("interrupt: the draw is held again after the inventory", mc -> mc.player.isUsingItem());
 
+        int ticks = 0;
+        while (ticks < GIVE_UP && villagerAlive()) {
+            context.waitTick();
+            ticks++;
+        }
+        expect("interrupt: shoots once nothing is in the way", mc -> mc.player.getInventory().countItem(Items.ARROW) == 63);
         disable();
-        context.waitTicks(10);
-        expect("interrupt: no arrow was fired", mc -> mc.player.getInventory().countItem(Items.ARROW) == 64);
+        context.waitTicks(3);
         checkPutBack("interrupt", false);
+    }
+
+    /** Creative shoots without arrows. */
+    private void creativeWithoutArrows() {
+        for (Weapon weapon : Weapon.values()) {
+            reset(0);
+            server.runCommand("gamemode creative @p");
+            give(weapon);
+            server.runCommand("item replace entity @p inventory.1 with minecraft:air");
+            context.waitTicks(5);
+            enable(weapon);
+            context.waitTicks(35);
+            int ticks = killOne(4.0, 0);
+            result("creative " + weapon + " without arrows", ticks, 40);
+            disable();
+            server.runCommand("gamemode survival @p");
+        }
+    }
+
+    private void heldWeaponWins() {
+        for (Weapon held : Weapon.values()) {
+            reset(0);
+            give(Weapon.Crossbow);
+            server.runCommand("item replace entity @p hotbar.6 with minecraft:bow[minecraft:enchantments={\"minecraft:flame\":1}]");
+            context.waitTicks(5);
+            context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(held == Weapon.Crossbow ? 0 : 6));
+            setUp();
+            context.waitTicks(35);
+            int ticks = killOne(4.0, 90);
+            context.waitTicks(3);
+            boolean loaded = context.computeOnClient(mc -> isCharged(mc.player.getInventory().getItem(0)));
+            // The crossbow stays untouched while the bow is in hand.
+            boolean right = held == Weapon.Crossbow ? arrows() <= 63 : arrows() == 63 && !loaded;
+            result("holding the " + held, ticks, 40);
+            if (!right) failures.add("holding the " + held + ": the other weapon was used");
+            disable();
+        }
+    }
+
+    private void itemsFromTheInventory() {
+        for (Weapon weapon : Weapon.values()) {
+            reset(0);
+            give(weapon);
+            // Nothing but the weapon in the hotbar.
+            server.runCommand("item replace entity @p hotbar.1 with minecraft:air");
+            server.runCommand("item replace entity @p hotbar.2 with minecraft:air");
+            server.runCommand("item replace entity @p hotbar.3 with minecraft:air");
+            server.runCommand("item replace entity @p inventory.5 with minecraft:rail 64");
+            server.runCommand("item replace entity @p inventory.6 with minecraft:flint_and_steel");
+            server.runCommand("item replace entity @p weapon.offhand with minecraft:totem_of_undying");
+            context.waitTicks(5);
+            enable(weapon);
+            context.waitTicks(35);
+            int ticks = killOne(4.0, 180);
+            result("inventory " + weapon, ticks, 40);
+            disable();
+            context.waitTicks(3);
+            checkPutBack("inventory " + weapon, true);
+            expect("inventory " + weapon + ": rails went back", mc -> mc.player.getInventory().countItem(Items.RAIL) == 63);
+        }
+    }
+
+    /** Villagers with their normal behaviour, walking around. */
+    private void walkingTargets() {
+        for (Weapon weapon : Weapon.values()) {
+            List<Integer> times = new ArrayList<>();
+            for (int angle = 0; angle < 360; angle += 90) {
+                reset(angle);
+                give(weapon);
+                for (int slot = 2; slot < 9; slot++) server.runCommand("item replace entity @p inventory." + slot + " with minecraft:tnt_minecart");
+                // A small pen, so they stay within reach.
+                server.runCommand("fill -5 100 -5 5 101 5 minecraft:glass hollow");
+                server.runCommand("fill -4 100 -4 4 103 4 minecraft:air");
+                context.waitTicks(5);
+                enable(weapon);
+                context.waitTicks(35);
+                double x = 0.5 + 3.8 * Math.cos(Math.toRadians(angle));
+                double z = 0.5 + 3.8 * Math.sin(Math.toRadians(angle));
+                server.runCommand(String.format(Locale.ROOT, "summon minecraft:villager %.2f 100 %.2f", x, z));
+                int ticks = 0;
+                while (ticks < 300 && villagerAlive()) {
+                    context.waitTick();
+                    ticks++;
+                }
+                times.add(ticks);
+                disable();
+            }
+            LOG.info("walking {}: ticks per kill {}", weapon, times);
+            for (int ticks : times) {
+                if (ticks >= 300) failures.add("walking " + weapon + ": villager survived");
+            }
+        }
+    }
+
+    private void saysWhatIsMissing() {
+        reset(0);
+        give(Weapon.FlameBow);
+        server.runCommand("item replace entity @p hotbar.0 with minecraft:bow");
+        context.waitTicks(5);
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        setUp();
+        context.waitTicks(3);
+        String problem = context.computeOnClient(mc -> Modules.get().get(CartAura.class).getInfoString());
+        if ("your bow needs Flame".equals(problem)) LOG.info("missing: ok, says '{}'", problem);
+        else failures.add("missing: said " + problem);
+        disable();
+    }
+
+    private void result(String name, int ticks, int allowed) {
+        if (ticks > allowed) failures.add(name + ": took " + ticks + " ticks");
+        else LOG.info("{}: ok, {} ticks", name, ticks);
     }
 
     private void expect(String what, java.util.function.Predicate<net.minecraft.client.Minecraft> condition) {
@@ -228,7 +355,8 @@ public class CartAuraTest implements FabricClientGameTest {
             ItemStack offhand = mc.player.getOffhandItem();
             if (totem ? !offhand.is(Items.TOTEM_OF_UNDYING) : !offhand.isEmpty()) return "offhand not restored: " + offhand;
             ItemStack first = mc.player.getInventory().getItem(0);
-            if (!first.is(Items.CROSSBOW) && !first.is(Items.BOW)) return "weapon not back in its slot: " + first;
+            if (!first.is(Items.CROSSBOW) && !first.is(Items.BOW)) return "weapon not in its slot: " + first;
+            if (mc.player.getInventory().getSelectedSlot() != 4) return "previous slot not selected again";
             return null;
         });
         if (problem != null) failures.add(name + ": " + problem);
@@ -248,8 +376,8 @@ public class CartAuraTest implements FabricClientGameTest {
         server.runCommand("kill @e[type=!minecraft:player]");
     }
 
-    private void give(CartAura.Mode mode) {
-        if (mode == CartAura.Mode.Crossbow) {
+    private void give(Weapon mode) {
+        if (mode == Weapon.Crossbow) {
             server.runCommand("item replace entity @p hotbar.0 with minecraft:crossbow");
             server.runCommand("item replace entity @p hotbar.1 with minecraft:flint_and_steel");
         } else {
@@ -261,13 +389,16 @@ public class CartAuraTest implements FabricClientGameTest {
         server.runCommand("item replace entity @p inventory.1 with minecraft:arrow 64");
     }
 
+    private void enable(Weapon mode) {
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
+        setUp();
+    }
+
     @SuppressWarnings("unchecked")
-    private void enable(CartAura.Mode mode) {
+    private void setUp() {
         context.runOnClient(mc -> {
             CartAura module = Modules.get().get(CartAura.class);
             ((Setting<Boolean>) module.settings.get("only-players")).set(false);
-            ((Setting<CartAura.Mode>) module.settings.get("mode")).set(mode);
-            mc.player.getInventory().setSelectedSlot(4);
             if (!module.isActive()) module.toggle();
         });
     }
