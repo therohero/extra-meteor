@@ -12,6 +12,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric).
 | `auto-librarian` | Rerolls a librarian until it sells a chosen enchanted book. Stand next to the lectern and look at it when enabling. |
 | `auto-trade` | Buys and sells chosen items when you open a villager. |
 | `auto-farm` | Harvests ripe crops around you and replants them. |
+| `elytra-swap` | Press jump while falling to equip your elytra and glide; landing puts the chestplate back. |
 
 ## Build
 
