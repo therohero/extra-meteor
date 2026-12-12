@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "extra-meteor",
+  "version": "${version}",
+  "name": "Extra Meteor",
+  "description": "A Meteor Client addon with extra features.",
+  "authors": [
+    "therohero"
+  ],
+  "environment": "client",
+  "entrypoints": {
+    "meteor": [
+      "com.extrameteor.ExtraMeteor"
+    ]
+  },
+  "custom": {
+    "meteor-client:color": "145,61,226",
+    "modmenu": {
+      "parent": {
+        "id": "meteor-client"
+      }
+    }
+  },
+  "depends": {
+    "java": ">=${jdk_version}",
+    "minecraft": "${minecraft_version}",
+    "meteor-client": "*"
+  }
+}
