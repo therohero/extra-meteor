@@ -64,4 +64,4 @@ Without `mods_dir`, the jar is copied into a Prism Launcher instance named "mete
 
 ## See also
 
-[The forked Meteor Client](https://github.com/therohero/meteor-client), with fixes to Meteor's own modules.
+[Bolide](https://github.com/therohero/bolide), a fork of Meteor Client with fixes to its own modules.

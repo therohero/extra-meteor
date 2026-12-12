@@ -36,7 +36,7 @@ Extra Meteor is a Meteor Client addon for Minecraft 26.3 (Fabric, JDK 25).
 - The 26.3 server kicks ("invalid move player packet") on a second position packet between two `ServerboundClientTickEndPacket`s. `fixes/DoublePositionFix` sends a tick end in between for every module, so do not add a second workaround.
 
 
-Changes to Meteor's own modules (Flight, AnchorAura, ...) belong in the local Meteor fork at `../meteor-client`, not here.
+Changes to Meteor's own modules (Flight, AnchorAura, ...) belong in Bolide, the local Meteor fork at `../meteor-client`, not here.
 
 ## Looking up APIs
 
