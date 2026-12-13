@@ -10,6 +10,7 @@
       "com.extrameteor.test.AntiDebuffTest",
       "com.extrameteor.test.InvulnStretcherTest",
       "com.extrameteor.test.CreativeFlightTest",
+      "com.extrameteor.test.StopTest",
       "com.extrameteor.test.CartAuraTest"
     ]
   }

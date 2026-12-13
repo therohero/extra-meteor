@@ -18,7 +18,7 @@ Extra Meteor is a Meteor Client addon for Minecraft 26.3 (Fabric, JDK 25).
 ./gradlew compileJava                      # compile only, installs nothing
 ```
 
-`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff`, `invuln-stretcher` and `creative-flight` have in-game tests in `src/gametest` that run a real client: `./gradlew runClientGameTest` (about 20 minutes; to run one, list only its class in `src/gametest/resources/fabric.mod.json` for that run), or without a window `env -u DISPLAY -u WAYLAND_DISPLAY WLR_BACKENDS=headless cage -- ./gradlew runClientGameTest --no-daemon`. `CART_TRACE=Crossbow,4.0,45` runs one case (mode, distance, angle) and logs every tick. There is no linter. A successful build only shows that the code compiles; run the tests or check in game, and add a test for behaviour that depends on the server.
+`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff`, `invuln-stretcher`, `creative-flight` and `stop` have in-game tests in `src/gametest` that run a real client: `./gradlew runClientGameTest` (about 20 minutes; to run one, list only its class in `src/gametest/resources/fabric.mod.json` for that run), or without a window `env -u DISPLAY -u WAYLAND_DISPLAY WLR_BACKENDS=headless cage -- ./gradlew runClientGameTest --no-daemon`. `CART_TRACE=Crossbow,4.0,45` runs one case (mode, distance, angle) and logs every tick. There is no linter. A successful build only shows that the code compiles; run the tests or check in game, and add a test for behaviour that depends on the server.
 
 **Building has a side effect:** `installMod` (in `build.gradle.kts`) runs after `jar`, deletes older `extra-meteor-*.jar` files from the Prism Launcher instance "meteor client und normale mods" and copies the new one in. Replacing the jar while that game is running can crash it. While the game runs, build with `-Pmods_dir=/nonexistent`, which skips the install.
 
@@ -26,7 +26,7 @@ Extra Meteor is a Meteor Client addon for Minecraft 26.3 (Fabric, JDK 25).
 
 - `ExtraMeteor` is the addon entrypoint, referenced by the `meteor` entrypoint in `fabric.mod.json`. Every module must be added in its `onInitialize()`, under the shared `ExtraMeteor.CATEGORY`.
 - `getPackage()` must stay a prefix of all module classes. Meteor uses it to register `@EventHandler` methods, and the game crashes on enabling a module outside it.
-- Modules hook the game through Meteor's event bus. There are no mixins yet; adding one needs a `*.mixins.json` in resources and a `mixins` entry in `fabric.mod.json`.
+- Modules hook the game through Meteor's event bus. The only mixins (`mixin/`, listed in `extra-meteor.mixins.json`) are into Meteor itself, for `stop`: a halted module's `isActive()` is false while it stays switched on.
 - Versions, including the addon's own `mod-version`, live in `gradle/libs.versions.toml`. `processResources` expands them into `fabric.mod.json`.
 - A new module also gets a row in the table in `README.md`.
 - Commands live in `commands/` and are added with `Commands.add` in `onInitialize()`. `.find` searches what `chest-memory` recorded; `chests/ChestStore` keeps it as JSON under `meteor-client/extra-meteor/chests/`.

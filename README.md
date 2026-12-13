@@ -41,6 +41,12 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric). I
 | `explosion-warning` | Warns about hissing creepers and lit TNT, and can raise your shield. |
 | `durability-guard` | Stops you breaking your tools and warns when armor runs low. |
 
+### Control
+
+| Module | What it does |
+| --- | --- |
+| `stop` | Stops every other module from working without turning any off. Turn it off and they carry on. |
+
 ## Fixes
 
 Always on: modules that send two position packets in one tick, such as Meteor's `criticals`, no longer get you kicked with "invalid move player packet".
@@ -62,7 +68,7 @@ Without `mods_dir`, the jar is copied into a Prism Launcher instance named "mete
 
 ## Tests
 
-`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff`, `invuln-stretcher` and `creative-flight` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
+`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff`, `invuln-stretcher`, `creative-flight` and `stop` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
 
 ## See also
 

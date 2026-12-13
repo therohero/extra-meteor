@@ -19,6 +19,7 @@ import com.extrameteor.modules.DurabilityGuard;
 import com.extrameteor.modules.InstantSteal;
 import com.extrameteor.modules.InvulnStretcher;
 import com.extrameteor.modules.CreativeFlight;
+import com.extrameteor.modules.Stop;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -52,6 +53,7 @@ public class ExtraMeteor extends MeteorAddon {
         Modules.get().add(new AutoBlockExplosives());
         Modules.get().add(new InvulnStretcher());
         Modules.get().add(new CreativeFlight());
+        Modules.get().add(new Stop());
 
         Commands.add(new FindCommand());
 

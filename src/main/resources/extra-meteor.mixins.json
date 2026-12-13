@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.extrameteor.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ModuleAccessor",
+    "ModuleMixin",
+    "ModulesAccessor",
+    "ModulesMixin",
+    "SwitchedOnMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
