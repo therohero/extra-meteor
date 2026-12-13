@@ -19,6 +19,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric). I
 
 | Module | What it does |
 | --- | --- |
+| `creative-flight` | Fly in survival as in creative: double tap jump. No fall damage from flying, and no vanilla kick for floating. |
 | `fly-follow` | Flies after a chosen player, or whoever is closest, finding its way through mazes. Out of sight it uses the locator bar, or retraces their way, through portals too. |
 | `elytra-swap` | Press jump while falling to equip your elytra and glide; landing puts the chestplate back. |
 | `wind-boost` | One key press: jump and launch yourself with a wind charge. |
@@ -61,7 +62,7 @@ Without `mods_dir`, the jar is copied into a Prism Launcher instance named "mete
 
 ## Tests
 
-`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff` and `invuln-stretcher` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
+`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff`, `invuln-stretcher` and `creative-flight` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
 
 ## See also
 
