@@ -117,6 +117,20 @@ public class InvulnStretcherTest implements FabricClientGameTest {
             report("key ends join protection", released > 0, "lost " + released + " health");
         }
 
+        set("logging-on", false);
+        set("dimension-switch", false);
+        try (TestSingleplayerContext world = save.open()) {
+            server = world.getServer();
+            float joined = damage();
+            report("logging-on off", joined > 0, "lost " + joined + " health");
+            server.runCommand("execute in minecraft:overworld run tp @p 0.5 100 0.5");
+            context.waitTicks(100);
+            report("dimension-switch off", !serverPlayer(ServerPlayer::isChangingDimension)
+                && serverPlayer(p -> p.level().dimension() == Level.OVERWORLD), "in the overworld, not waiting");
+        }
+        set("logging-on", true);
+        set("dimension-switch", true);
+
         context.runOnClient(mc -> {
             InvulnStretcher module = Modules.get().get(InvulnStretcher.class);
             if (module.isActive()) module.toggle();
@@ -125,11 +139,20 @@ public class InvulnStretcherTest implements FabricClientGameTest {
         LOG.info("All invuln-stretcher cases passed");
     }
 
+    @SuppressWarnings("unchecked")
+    private void set(String setting, boolean value) {
+        context.runOnClient(mc -> ((meteordevelopment.meteorclient.settings.Setting<Boolean>) Modules.get()
+            .get(InvulnStretcher.class).settings.get(setting)).set(value));
+    }
+
     private <T> T serverPlayer(Function<ServerPlayer, T> read) {
         return server.computeOnServer(s -> read.apply(s.getPlayerList().getPlayers().get(0)));
     }
 
     private float damage() {
+        // Full health first, so the cases do not add up to a death.
+        server.runCommand("effect give @p minecraft:instant_health 1 4");
+        context.waitTicks(5);
         float before = serverPlayer(ServerPlayer::getHealth);
         server.runCommand("damage @p 5");
         context.waitTicks(5);

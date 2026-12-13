@@ -5,8 +5,10 @@ import meteordevelopment.meteorclient.events.entity.player.PlayerMoveEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.mixininterface.IVec3;
+import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.KeybindSetting;
 import meteordevelopment.meteorclient.settings.Setting;
+import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
@@ -26,7 +28,23 @@ public class InvulnStretcher extends Module {
     /** How long the server waits for a joining client to report it has loaded. */
     private static final int JOIN_TICKS = 60;
 
-    private final Setting<Keybind> releaseKey = settings.getDefaultGroup().add(new KeybindSetting.Builder()
+    private final SettingGroup sgGeneral = settings.getDefaultGroup();
+
+    private final Setting<Boolean> dimensionSwitch = sgGeneral.add(new BoolSetting.Builder()
+        .name("dimension-switch")
+        .description("Stays invulnerable after a portal until you press the release key.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> loggingOn = sgGeneral.add(new BoolSetting.Builder()
+        .name("logging-on")
+        .description("Stays invulnerable for up to 3 seconds after joining a server.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Keybind> releaseKey = sgGeneral.add(new KeybindSetting.Builder()
         .name("release-key")
         .description("Ends the invulnerability.")
         .defaultValue(Keybind.none())
@@ -48,7 +66,7 @@ public class InvulnStretcher extends Module {
     @Override
     public void onActivate() {
         // Also runs on joining a server, before the client has reported that it loaded.
-        if (mc.getConnection() == null || mc.getConnection().hasClientLoaded()) return;
+        if (!loggingOn.get() || mc.getConnection() == null || mc.getConnection().hasClientLoaded()) return;
 
         joinTicks = JOIN_TICKS;
         info("Invulnerable for up to 3 seconds.");
@@ -71,14 +89,15 @@ public class InvulnStretcher extends Module {
         // Only a dimension change keeps all player data. Dying and leaving the End do not, and end any hold.
         boolean changedDimension = packet.shouldKeep(ClientboundRespawnPacket.KEEP_ATTRIBUTE_MODIFIERS)
             && packet.shouldKeep(ClientboundRespawnPacket.KEEP_ENTITY_DATA);
+        boolean hold = changedDimension && dimensionSwitch.get();
         held = null;
         joinTicks = 0;
 
-        if (changedDimension && !releaseKey.get().isSet()) {
+        if (hold && !releaseKey.get().isSet()) {
             warning("Set a release-key to stay invulnerable after portals.");
             holding = false;
         } else {
-            holding = changedDimension;
+            holding = hold;
             if (holding) info("Invulnerable. Press %s to stop.", releaseKey.get());
         }
     }
