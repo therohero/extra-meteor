@@ -11,6 +11,7 @@ A [Meteor Client](https://meteorclient.com) addon for Minecraft 26.3 (Fabric). I
 | `cart-aura` | Blows up TNT minecarts at enemies with the Flame bow or crossbow you hold, or one from your hotbar. Rails, carts and flint and steel can be anywhere in your inventory; hotbar carts refill instantly. |
 | `auto-block-explosives` | Places blocks between you and TNT carts, end crystals, respawn anchors, beds, primed TNT and swelling creepers, choosing the most blast resistant ones you carry. With `cart-aura` it also covers you from your own carts without blocking the shot. |
 | `better-attribute-swap` | Swaps to the right item (axe, mace, sword) in the same tick as your hit on a player. |
+| `spear-onetap` | Hold right click with any spear, even wooden, and aim at someone 2 to 4.5 blocks away: one hit kills through full Protection IV netherite. Needs 6 free blocks behind you. Totems and shields still work against it. |
 | `sprint-reset` | Restarts sprinting after each hit for full knockback (automatic W-tap). |
 | `invuln-stretcher` | Keeps you invulnerable after going through a portal until you press its `release-key`, and for up to 3 seconds after joining a server; `dimension-switch` and `logging-on` turn each off. You cannot move or place blocks meanwhile. Ender pearls still hurt. |
 | `anti-debuff` | Ignores slowness, levitation, blindness, darkness and nausea. Drinks milk (or honey against poison) only for negative effects it cannot ignore. Milk also ends good effects. |
@@ -68,7 +69,7 @@ Without `mods_dir`, the jar is copied into a Prism Launcher instance named "mete
 
 ## Tests
 
-`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff`, `invuln-stretcher`, `creative-flight` and `stop` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
+`cart-aura`, `auto-block-explosives`, `fly-follow`, `anti-debuff`, `invuln-stretcher`, `creative-flight`, `spear-onetap` and `stop` have tests that run a real client in singleplayer: `./gradlew runClientGameTest`. They have not been tried on multiplayer servers, and anti-cheat plugins are likely to object to several modules.
 
 ## See also
 
