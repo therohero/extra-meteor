@@ -12,6 +12,7 @@
       "com.extrameteor.test.CreativeFlightTest",
       "com.extrameteor.test.StopTest",
       "com.extrameteor.test.SpearOnetapTest",
+      "com.extrameteor.test.SpearAuraTest",
       "com.extrameteor.test.CartAuraTest"
     ]
   }
