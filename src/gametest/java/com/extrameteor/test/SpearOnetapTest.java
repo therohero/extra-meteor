@@ -39,6 +39,11 @@ public class SpearOnetapTest implements FabricClientGameTest {
             toggle(true);
             report("dies to one hit", charge(), false);
 
+            // A netherite spear's charge is over after 8.75 s, so by now it must have been raised again.
+            server.runCommand("item replace entity @p weapon.mainhand with minecraft:netherite_spear");
+            report("dies after holding the charge for 10 s", charge(200), false);
+            server.runCommand("item replace entity @p weapon.mainhand with minecraft:wooden_spear");
+
             // No room behind, so no lunge.
             server.runCommand("fill -4 100 -4 4 103 -4 minecraft:bedrock");
             report("survives against a wall", charge(), true);
@@ -49,17 +54,21 @@ public class SpearOnetapTest implements FabricClientGameTest {
         LOG.info("All spear-onetap cases passed");
     }
 
-    /** Holds right click at a fresh zombie three blocks ahead and says whether it lived. */
     private boolean charge() {
+        return charge(0);
+    }
+
+    /** Holds right click, for a while without a target, at a fresh zombie three blocks ahead and says whether it lived. */
+    private boolean charge(int before) {
         server.runCommand("kill @e[type=!player]");
         server.runCommand("tp @p 0.5 100 0.5 0 0");
+        context.waitTicks(10);
+        context.runOnClient(mc -> mc.options.keyUse.setDown(true));
+        context.waitTicks(before);
         String piece = "{id:\"minecraft:netherite_%s\",components:{\"minecraft:enchantments\":{\"minecraft:protection\":4}}}";
         server.runCommand("summon minecraft:husk 0.5 100 3.5 {NoAI:1b,PersistenceRequired:1b,equipment:{head:"
             + piece.formatted("helmet") + ",chest:" + piece.formatted("chestplate") + ",legs:"
             + piece.formatted("leggings") + ",feet:" + piece.formatted("boots") + "}}");
-        context.waitTicks(30);
-
-        context.runOnClient(mc -> mc.options.keyUse.setDown(true));
         context.waitTicks(40);
         context.runOnClient(mc -> mc.options.keyUse.setDown(false));
         context.waitTicks(30);

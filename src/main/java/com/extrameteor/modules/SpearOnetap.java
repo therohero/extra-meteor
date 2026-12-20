@@ -26,8 +26,8 @@ public class SpearOnetap extends Module {
     private static final double SAMPLE = 0.25;
     // Only send packets when something is near enough to be hit.
     private static final double TARGET_RANGE = 6;
-    // Raise the spear again this long before the charge stops dealing damage (15 s on a wooden spear).
-    private static final int RECHARGE_AFTER = 280;
+    // Raise the spear again this many ticks before its charge stops dealing damage.
+    private static final int RECHARGE_EARLY = 20;
 
     private boolean sending;
 
@@ -49,13 +49,13 @@ public class SpearOnetap extends Module {
         KineticWeapon weapon = mc.player.getUseItem().get(DataComponents.KINETIC_WEAPON);
         if (weapon == null) return;
 
-        int charged = mc.player.getTicksUsingItem() - weapon.delayTicks();
-        if (charged > RECHARGE_AFTER) {
+        int used = mc.player.getTicksUsingItem();
+        if (used > weapon.computeDamageUseDuration() - RECHARGE_EARLY) {
             // With the key still held the game raises the spear again.
             mc.gameMode.releaseUsingItem(mc.player);
             return;
         }
-        if (charged < 0 || !targetNearby()) return;
+        if (used < weapon.delayTicks() || !targetNearby()) return;
 
         Vec3 position = mc.player.position();
         Vec3 behind = stepBack();
